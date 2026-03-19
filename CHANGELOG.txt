@@ -1,0 +1,295 @@
+===============================================
+  CHESS TRAINER (chessreps.com) - PROJECT LOG
+===============================================
+A log of all major changes, features, and additions.
+Use this as a reference for future development sessions.
+
+-----------------------------------------------
+PROJECT OVERVIEW
+-----------------------------------------------
+- React + Vite app for learning chess openings
+- Uses react-chessboard for board rendering
+- Stockfish engine (v16 + v17.1 lite) for analysis
+- Tailwind CSS for styling (dark theme)
+- React Router for navigation
+- Recharts for data visualization
+- Lucide icons throughout
+
+-----------------------------------------------
+CORE FEATURES BUILT
+-----------------------------------------------
+
+[FEATURE] Home Page (/)
+  - Hero section with title "Chess Opening Courses"
+  - Course cards grid (2 columns on XL, 1 on mobile)
+  - Each card shows: chessboard preview (FEN), title, description, line count, progress bar
+  - Toolbar with: Filters button, Search input, Review link, Create a Course button, Community Courses button
+  - Navbar with: logo (chessreps.com), user icon, trophy icon, streak counter (flame)
+
+[FEATURE] Chess Trainer (/course/:courseId)
+  - Interactive chessboard for learning opening lines
+  - Step-by-step move instructions
+  - Sidebar with: Openings, Midgame Tactics, Endgames navigation
+
+[FEATURE] Analysis Page (/analysis)
+  - Dedicated analysis view
+  - Uses Stockfish engine integration (ChessEngine.js, AnalysisLogic.js)
+
+[FEATURE] Stockfish Engine Integration
+  - Multiple Stockfish builds in /public:
+    - stockfish-16-lite-single (JS + WASM)
+    - stockfish-nnue-16-single (JS + WASM)
+    - stockfish-17.1-lite-single (JS + WASM)
+  - ChessEngine.js utility for engine communication
+  - AnalysisLogic.js for position analysis
+
+[FEATURE] Background Particles Effect
+  - Particles.jsx component for visual flair
+
+-----------------------------------------------
+OPENINGS ADDED (24 total)
+-----------------------------------------------
+
+ 1. Scotch Game         - 27 lines (scotch)         - src/data/openings.js
+ 2. London System       - 28 lines (london)         - src/data/londonOpenings.js
+ 3. Italian Game        - 22 lines (italian)        - src/data/italianOpenings.js
+ 4. Fried Liver Attack  - 15 lines (fried-liver)    - src/data/friedLiverOpenings.js
+ 5. Vienna Gambit       - 14 lines (vienna)         - src/data/viennaOpenings.js
+ 6. Vienna Counter      - 14 lines (vienna-counter) - src/data/viennaCounterOpenings.js
+ 7. Rousseau Gambit     - 24 lines (rousseau)       - src/data/rousseauOpenings.js
+ 8. King's Gambit       - 22 lines (kings-gambit)    - src/data/kingsGambitOpenings.js
+ 9. Scandinavian Defence - 25 lines (scandinavian)   - src/data/scandinavianOpenings.js
+10. Caro-Kann Defense   - 28 lines (caro-kann)      - src/data/caroKannOpenings.js
+11. English Opening     - 17 lines (english)        - src/data/englishOpenings.js
+12. Danish Gambit       - 15 lines (danish-gambit)   - src/data/danishOpenings.js
+13. Queen's Gambit Acc. - 16 lines (qga)            - src/data/qgaOpenings.js
+14. Sicilian Defense    - 38 lines (sicilian)       - src/data/sicilianOpenings.js
+15. Alien Gambit        - 19 lines (alien)          - src/data/alienOpenings.js
+16. Bishop's Opening    - 19 lines (bishops-opening) - src/data/bishopOpenings.js
+17. Albin Countergambit - 17 lines (albin-countergambit) - src/data/albinCountergambitOpenings.js
+18. Alapin Sicilian     - 21 lines (alapin-sicilian) - src/data/alapinSicilianOpenings.js
+19. French Gambit       - 26 lines (french-gambit) - src/data/frenchGambitOpenings.js
+20. Queen's Gambit Dec. - 20 lines (qgd)           - src/data/qgdOpenings.js
+21. Petrov Defence      - 24 lines (petrov)          - src/data/petrovOpenings.js
+22. Stafford Gambit     - 20 lines (stafford-gambit)  - src/data/staffordGambitOpenings.js
+23. Englund Gambit      - 15 lines (englund-gambit)   - src/data/englundGambitOpenings.js
+24. Ponziani Opening    - 19 lines (ponziani)         - src/data/ponzianiOpenings.js
+
+Total lines across all openings: ~505
+
+-----------------------------------------------
+KEY FILES
+-----------------------------------------------
+
+src/App.jsx                    - Routes: /, /analysis, /course/:courseId
+src/main.jsx                   - App entry point
+src/components/Home.jsx        - Home page with course grid
+src/components/ChessTrainer.jsx - Main training interface
+src/components/Analysis.jsx    - Analysis page
+src/components/Sidebar.jsx     - Navigation sidebar
+src/components/Particles.jsx   - Background particle effect
+src/utils/ChessEngine.js       - Stockfish engine wrapper
+src/utils/AnalysisLogic.js     - Analysis logic utilities
+src/data/openingsByCourse.js   - Central registry mapping courseId -> openings
+src/data/openings.js           - Scotch Game data
+src/data/*.js                  - Individual opening data files
+
+-----------------------------------------------
+TECH STACK
+-----------------------------------------------
+- React 19.2
+- Vite 8.0
+- react-chessboard 4.7
+- chess.js 1.4
+- react-router-dom 7.13
+- recharts 3.8
+- lucide-react 0.577
+- tailwindcss 3.4
+- stockfish (WASM, multiple versions)
+
+-----------------------------------------------
+CHANGE LOG
+-----------------------------------------------
+(Add new entries at the top, most recent first)
+
+[2026-03-18] Added piece theme selector:
+  - 6 themes from Lichess: Maestro (default), Cburnett, Merida, Pixel, Shahi Ivory, Staunty.
+  - Visual knight-based picker in Settings modal with amber/gold active highlight.
+  - Theme persisted in localStorage across sessions.
+  - Applied across all 3 Chessboard instances: Analysis, Home CourseCards, ChessTrainer.
+  - New utility: src/utils/pieceThemes.js.
+  - Files: Analysis.jsx, Home.jsx, ChessTrainer.jsx.
+
+[2026-03-18] Updated Home page toolbar:
+  - Renamed "Review" button to "Analyze your Game for free".
+  - Removed "Create a Course" and "Community Courses" buttons.
+  - File: src/components/Home.jsx.
+
+[2026-03-18] Redesigned Analysis side panel and added board controls:
+  - Replaced 2-tab toggle with 3 card-style source selectors: Chess.com, Lichess.org, PGN.
+  - Chess.com is now the default view on page load (fetch-first workflow).
+  - Cards use amber/gold (#d4a843) active styling matching Chess.com's visual language.
+  - Added board rotation (flip) button next to the bottom player bar.
+  - Player bars and summary accuracy panel now show real player names extracted from PGN headers.
+  - Eval bar inverts correctly when board is flipped to black's perspective.
+  - "Try it out" suggestion chips added to FetchGames (Magnus Carlsen, GothamChess, Hikaru, etc.).
+  - Files: Analysis.jsx, FetchGames.jsx (modified).
+
+[2026-03-18] Added "Fetch Games" module to Analysis page:
+  - New tab toggle on the right panel: "Paste PGN" / "Fetch Games".
+  - Users can enter a Chess.com or Lichess username and fetch their 10 most recent games.
+  - Chess.com: fetches /pub/player/{user}/games/archives, grabs the latest month, returns last 10.
+  - Lichess: fetches /api/games/user/{user}?max=10 via NDJSON, parses PGN data.
+  - Game cards display White vs Black (with ratings), result badge, and time control.
+  - "Analyze Game" button hands off the PGN to the existing review system automatically.
+  - Full error handling: 404 (user not found), empty games, rate limiting, network errors.
+  - Files: src/utils/gameFetcher.js (new), src/components/FetchGames.jsx (new), Analysis.jsx (modified).
+
+[2026-03-18] Added left sidebar to Analysis page:
+  - Logo button (Crown icon) navigates to homepage.
+  - Openings dropdown (BookOpen icon) flyout on hover, lists all 29 openings with direct links.
+  - Support Us button (Heart icon) with hover animation.
+  - Top Donors button (Trophy icon) with hover animation.
+  - Board sizing updated to account for sidebar width.
+
+[2026-03-18] Redesigned Analysis page with Chess.com-style Game Review layout:
+  - Implemented two-phase review flow: Pre-Review Summary → Move-by-Move Review.
+  - Phase 1 (Summary): Shows eval graph, player accuracy scores, move classification breakdown (Brilliant through Blunder counts for both sides), and a "Start Review" button.
+  - Phase 2 (Review): Best move banner per move (shows engine's top recommendation in SAN with eval score), Retry/Next buttons, scrollable move list with colored badges, mini eval graph with active move dot, and full navigation controls (first/prev/play/next/last).
+  - Board now fills available viewport height for a much larger display.
+  - Added keyboard navigation (arrow keys) in review mode.
+  - Converts engine's best-move UCI to human-readable SAN using chess.js.
+  - Added review-specific CSS styles (banner, nav buttons, start button animations).
+
+[2026-03-17] Calibrated Analysis engine to match Chess.com accuracy (second pass):
+  - Switched exclusively to Stockfish 18 Lite, removed SF 16 and 17.1.
+  - Raised default analysis depth from 18 to 20.
+  - Tripled CAPS decay constant (0.04354 → 0.13062) to compensate for browser engine depth.
+  - Tightened classification thresholds: Best ≤0.5 WP, Excellent ≤1.5, Good ≤3, Inaccuracy ≤5, Mistake ≤8, Blunder >8.
+  - Added PV1 best-move matching (UCI comparison) for accurate Best/Great/Brilliant detection.
+  - Added PV gap analysis for identifying truly Great (!) moves.
+  - Changed book detection from first 4 to first 3 full moves to match Chess.com.
+
+[2026-03-17] Initial Analysis overhaul – Win Probability + CAPS accuracy system:
+  - Replaced Raw Centipawn Loss with Win Probability (WP) math and the CAPS Accuracy formula.
+  - Implemented detection of Brilliant, Great, Miss, Blunder, Inaccuracy, Mistake, Good, Excellent, and Best moves.
+  - Updated the Evaluation Bar and Accuracy Graphs to chart the non-linear Win Probability curve.
+
+[2026-03-17] Added Jobava London (26 lines/variations):
+  - Queen Bait, Rook Heist, Fork Breaker, Central Pawn Grab, Royal Fork Blitz,
+    Knight Invasion, Triple Fork Trap, Knight Shield, B7 Plunder, 
+    Rook Pawn Raid, Queen Snatcher, H7 Sacrifice, Structure Crush, 
+    Bishop Cage, Queen's Perch, Calm Defense, Opposite Siege, C7 Pressure,
+    Flank Ruin, Knight Advance, Pawn Splitter, Aggro Pawns, 
+    King's Flank Attack, Pawn Tsunami, Bishop Nab, Safe Harbor
+  - Files: src/data/jobavaLondonOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Vienna Game (19 lines/variations):
+  - Queen Blunder, Knight Storm, Copycat's Demise, King's Shield, Rook Rampage,
+    Queen Snare, Bishop's Prize, Forking Spree, Crushing Pin, Rook Raider,
+    G-File Assault, Suffocation Pin, Iron Clamp, Pawn Shatter, Quiet Castle,
+    Bishop Swap, Knight Pivot, Central Trades, Opposite Fury
+  - Files: src/data/viennaGameOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Traxler Counter Attack (26 lines/variations):
+  - Center Smash, Queen Snare, Queen Plunder, Desperate Attack, Corner Crush,
+    Pin Exploit, Discovered Fury, Royal Trap, Knight's Leverage, Royal Forker,
+    Castle Crash, Zwischenzug Strike, Queen Decoy, Viper's Kiss, Knight's Dance,
+    Traxler Squeeze, Castle Bind, Overload Crush, Bishop's Blade, Queen's Prize,
+    King's Pursuit, Pawn's Fury, Defender Hunt, Bishop Equalizer, Forced March,
+    Swarming Attack
+  - Files: src/data/traxlerOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Ruy Lopez (55 lines/variations):
+  - Pawn Snatch, Bishop Trap, Endgame Pawn, Pawn Storm, Bishop Snare,
+    Center Clamp, King Hunt, Pinning Crush, Knight Pierce, Pawn Grab,
+    Queen Skewer, Pinning Break, Piercing Pawn, Triple Fork, Mating Net,
+    Knight Corral, Pawn Up Center, En Passant Rook, Rook Fork, King Breaker,
+    King Shatter, Royal Fork, Rook Snare, Bishop Lure, Sacrificial Storm,
+    Piece Gain, Bishop Snag, Unnamed Line, Pawn Up, Queen Raid, Pin Win,
+    Queen Fork, King Expose, Pawn Bulwark, Knight Hunt, Knight Squeeze,
+    Knight Pin, Bishop Outpost, King Displace, Knight Lasso, Central Push,
+    Dark Invader, Classic Ruy, Dark Bind, Bishop Anchor, Solid Play,
+    Positional Edge, Strong Center, Bishop Retreat, Pawn Fork, Center Crash,
+    Knight Trap, Decoy Fork, Solid Center, Positional Edge
+  - Files: src/data/ruyLopezOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Ponziani Opening (19 lines/variations):
+  - Bishop Snatch, Pawn Pounce, Knight's Escape, Vicious Fork,
+    Bishop Heist, Knight Humiliation, Pawn Phalanx, Knight Lockdown,
+    Crumbling Defense, Paralysis Play, Pawn Clamp, Flank Riposte,
+    Central Fortress, Knight Purge, Central Claim, Queen's Foray,
+    Pinpoint Defense, Center Charge, Pawn Advantage
+  - Files: src/data/ponzianiOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Englund Gambit (15 lines/variations):
+  - Free Bishop, Bishop Snatch, Bishop Heist, Corner Mate, Pin Mate,
+    Queen Snare, Rook Raider, Knight Trap, Bishop Jab, Knight Dance,
+    Solid Center, Equalizer Pin, Pawn Shatter, Queen's Peril, Bishop Guard
+  - Files: src/data/englundGambitOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Stafford Gambit (20 lines/variations):
+  - Bishop Guillotine, King Walk, Knight Spiral, Poisoned Center,
+    Queen Heist, Dragged Queen, H-File Sequel, Queen Jail, Rude Knight,
+    Swarm Attack, H-File Chase, Stealth Queen, Bishop Blitz, Diagonal Doom,
+    Family Fork, Queen Chase, Eternal Check, Center Cracker, Quiet Line,
+    Pawn Stormer
+  - Files: src/data/staffordGambitOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Petrov Defence (24 lines/variations):
+  - Bishop Blunder, Pawn Prison, Bishop Snare, Royal Hunt, Double Strike,
+    Queen Invasion, Rook Skewer, Royal Ambush, Dark Pin, Sacrificial Mate,
+    Bishop Tomb, Fork Finale, Check Storm, Tempo Thief, Knight Bomb,
+    Quiet Squeeze, Knight Dancer, Pawn Doubler, Solid Shield, Castle Denied,
+    Quick Escape, Bishop Kick, Active Trade, Pin Strike
+  - Files: src/data/petrovOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Queen's Gambit Declined (20 lines/variations):
+  - Forking Queen, Tarrasch Trap, Gambit Grip, Blunder Punisher,
+    Center Break, Marshall Strike, Bishop Hunt, Castle Lock,
+    Coordinated Assault, QGA Shift, Weakness Target, Quiet Capture,
+    Center Seizure, Marshall Exchange, Active Gambit, Queen's Bite,
+    C-File Crush, Solid Center, Nimzo Shift, Knight Prod
+  - Files: src/data/qgdOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added French Gambit (26 lines/variations):
+  - Center Explosion, Pawn Snatcher, Central Takedown, Calculated Heist,
+    The Unpin, Central Majority, Poison Pawn, Knight's Tempo,
+    Gifted Center, Center Riposte, Quiet Knight, Bishop Swap,
+    Bishop Tempo, Bishop's Snipe, Bishop Wrecker, Tempo Trap,
+    Bishop's Path, Rapid Development, Symmetry Pin, Queen Jaunt,
+    The Standoff, Pawn Break, Mirror Defense, Queenside Strangle,
+    Castle Wrecker, Center Challenge
+  - Files: src/data/frenchGambitOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Alapin Sicilian (21 lines/variations):
+  - Central Stranglehold, Queen Detonator, Knight Crusher, Center Steamroll,
+    Pawn Forkstorm, Royal Shockwave, Castling Coffin, Rook Reaper,
+    Pawn Steamroller, Shattered Fortress, Fianchetto Squeeze, Harmonious Center,
+    French Squeeze, D-Pawn Ram, F7 Teaser, Space Clamp, Fork Carnival,
+    Safe Trapline, Rook Awakening, Knight Net, Advance Bastion
+  - Files: src/data/alapinSicilianOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Albin Countergambit (17 lines/variations):
+  - Bishop Snatch, Phantom Knight, Vanguard Pawn, Knight Trap,
+    King's Lure, Center Seizure, Rook Heist, Queen's Foray,
+    Pawn Grab, Royal Shuffle, Queen Invasion, Classic Build,
+    E-File Hunt, Bishop Anchor, Siege Tactics, Castle Strong, Battery Ram
+  - Files: src/data/albinCountergambitOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Added Bishop's Opening (19 lines/variations):
+  - Queen Forklift, Rook Lasso, Ghost Gambit, Trinity Strike,
+    Decoy Heist, Knight Cage, Trinity Heist, Castle Crusher,
+    C7 Cyclone, Fork Cascade, Decoy Fork, H7 Crush,
+    F-File Fracture, Shattered Kingside, H-File Clamp,
+    Flexible Fortress, Bishop Cull, Queenside Shatter, Knight Blitz
+  - Files: src/data/bishopOpenings.js, updated openingsByCourse.js, Home.jsx
+
+[2026-03-17] Created this changelog file to track project progress.
+
+[2026-03-17] Fixed playerColor Initialization Bugs:
+  - Injected playerColor properties into all 13 Black opening data files so the board auto-flips and auto-plays White's first move in the ChessTrainer.
+  - Updated CourseCard previews on Home.jsx to conditionally read course.color and apply boardOrientation='black' for Black openings.
+
+[2026-03-17] Added search bar and White/Black color filters to the homepage to easily browse available courses.
+[2026-03-17] Added King's Indian Defense to the opening library with 35 highly complex variations.

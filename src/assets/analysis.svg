@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200">
+  <style>
+    /* Animation for the whole magnifying glass hovering */
+    .scan {
+      animation: float 4s ease-in-out infinite;
+      transform-origin: center;
+    }
+    
+    /* Animation for the inner checkerboard spinning */
+    .spin {
+      animation: rotate-grid 6s linear infinite;
+      transform-origin: 45px 45px;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      50% { transform: translate(4px, -4px) rotate(5deg); }
+    }
+
+    @keyframes rotate-grid {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+
+  <defs>
+    <!-- Clipping path to keep the grid perfectly inside the circle -->
+    <clipPath id="lens-clip">
+      <circle cx="45" cy="45" r="18" />
+    </clipPath>
+    
+    <!-- Subtle drop shadow for depth -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="2" stdDeviation="2" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <g class="scan" filter="url(#shadow)">
+    <!-- Handle -->
+    <line x1="58" y1="58" x2="74" y2="74" stroke="#6b6b6b" stroke-width="12" stroke-linecap="round" />
+    
+    <!-- Rotating Inner Grid -->
+    <g clip-path="url(#lens-clip)">
+      <g class="spin">
+        <!-- Made the rectangles larger so they don't show edges when rotating -->
+        <rect x="15" y="15" width="30" height="30" fill="#b6d5f0" /> <!-- Top Left: Light Blue -->
+        <rect x="45" y="15" width="30" height="30" fill="#5a80a2" /> <!-- Top Right: Dark Blue -->
+        <rect x="15" y="45" width="30" height="30" fill="#5a80a2" /> <!-- Bottom Left: Dark Blue -->
+        <rect x="45" y="45" width="30" height="30" fill="#b6d5f0" /> <!-- Bottom Right: Light Blue -->
+      </g>
+    </g>
+
+    <!-- Outer Rim -->
+    <circle cx="45" cy="45" r="21" fill="none" stroke="#e0e0e0" stroke-width="6" />
+    <!-- Inner Rim Detail -->
+    <circle cx="45" cy="45" r="18" fill="none" stroke="#c0c0c0" stroke-width="1" />
+  </g>
+</svg>
