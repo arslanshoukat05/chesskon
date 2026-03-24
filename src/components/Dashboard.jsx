@@ -37,11 +37,20 @@ const GlassCard = ({ children, className = '', style = {}, glowPositions = ['top
     className={`relative overflow-hidden ${className}`}
     style={{
       borderRadius: 'var(--radius-card)',
-      border: '1px solid rgba(255,255,255,0.15)',
       backgroundImage: 'linear-gradient(180deg, var(--card-gradient-from) 0%, var(--card-gradient-to) 100%)',
       ...style,
     }}
   >
+    {/* Overlay border using mix-blend-mode */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{
+        borderRadius: 'inherit',
+        border: '1px solid rgba(255,255,255,0.6)',
+        mixBlendMode: 'overlay',
+        zIndex: 1,
+      }}
+    />
     {glowPositions.includes('top-left') && (
       <div className="absolute" style={{ top: -30, left: -30, width: 200, height: 200, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none', willChange: 'transform' }} />
     )}
@@ -62,15 +71,17 @@ const GlassCard = ({ children, className = '', style = {}, glowPositions = ['top
 const GlassPill = ({ children, style = {}, className = '' }) => (
   <div
     className={`relative overflow-hidden ${className}`}
-    style={{
-      border: '1px solid rgba(255,255,255,0.4)',
-      borderRadius: 16,
-      ...style,
-    }}
+    style={{ borderRadius: 16, ...style }}
   >
+    {/* Overlay fill */}
     <div
       className="absolute inset-0 pointer-events-none"
       style={{ backgroundColor: 'rgba(255,255,255,0.5)', mixBlendMode: 'overlay', borderRadius: 'inherit' }}
+    />
+    {/* Overlay border */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{ border: '1px solid rgba(255,255,255,0.8)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }}
     />
     {children}
   </div>
@@ -412,21 +423,11 @@ const Dashboard = () => {
                   </div>
                   <button
                     onClick={handleFetch}
-                    className="flex items-center justify-center cursor-pointer w-full sm:w-[188px] shrink-0"
-                    style={{
-                      padding: '12px 16px',
-                      borderRadius: 16,
-                      backgroundImage: 'linear-gradient(129deg, #dab9ff 0%, #bb86fc 100%)',
-                      border: 'none',
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 14,
-                      lineHeight: '20px',
-                      fontWeight: 600,
-                      color: '#2a0053',
-                      whiteSpace: 'nowrap'
-                    }}
+                    className="w-full sm:w-[188px] shrink-0 flex items-center justify-center gap-2 py-[12px] bg-[#8B5CF6] hover:bg-[#7C3AED] hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                    style={{ borderRadius: 16 }}
                   >
-                    {activeSource === 'pgn' ? 'Analyze PGN' : 'Fetch Recent Games'}
+                    <Search className="w-[18px] h-[18px]" />
+                    <span className="font-body text-[14px] font-bold text-[#fafafa]">Analyze Match</span>
                   </button>
                 </div>
               </div>
@@ -440,16 +441,10 @@ const Dashboard = () => {
             >
               <div className="relative flex flex-col" style={{ gap: 12 }}>
                 <div
-                  className="flex items-center justify-center overflow-hidden"
-                  style={{
-                    width: 45,
-                    height: 45,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                  }}
+                  className="flex items-center justify-center"
+                  style={{ width: 45, height: 45 }}
                 >
-                  <img src={openingCardImg} alt="Openings" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={openingCardImg} alt="Openings" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                 </div>
                 <div className="flex flex-col" style={{ gap: 4 }}>
                   <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 24, lineHeight: '32px', fontWeight: 600, color: '#fff', margin: 0 }}>
@@ -491,16 +486,10 @@ const Dashboard = () => {
             >
               <div className="relative flex flex-col" style={{ gap: 12 }}>
                 <div
-                  className="flex items-center justify-center overflow-hidden"
-                  style={{
-                    width: 45,
-                    height: 45,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                  }}
+                  className="flex items-center justify-center"
+                  style={{ width: 45, height: 45 }}
                 >
-                  <img src={puzzleCardImg} alt="Puzzles" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={puzzleCardImg} alt="Puzzles" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                 </div>
                 <div className="flex flex-col" style={{ gap: 4 }}>
                   <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: 24, lineHeight: '32px', fontWeight: 600, color: '#fff', margin: 0 }}>

@@ -9,7 +9,7 @@ import Particles from './Particles';
 import Sidebar from './Sidebar';
 import { getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 import { getMoveExplanation } from '../utils/chessExplanations';
-import { playMoveSound } from '../utils/audio';
+import { playMoveSound, playIncorrectSound } from '../utils/audio';
 
 const OPENINGS_LIST = [
   { id: 'scotch', name: 'Scotch Game' },
@@ -392,6 +392,7 @@ const ChessTrainer = () => {
             game.undo();
             
             if (playMode === 'practice') {
+                playIncorrectSound();
                 // Failure in practice mode: log off-book move, mark as Needs Review, and go to next
                 const offBookMove = move.san;
                 setFeedback({ type: 'error', message: `Incorrect move (${offBookMove}). Moving to next...` });
@@ -411,6 +412,7 @@ const ChessTrainer = () => {
 
                 return false;
             } else {
+                playIncorrectSound();
                 setFeedback({ type: 'error', message: 'Inaccurate move, try again.' });
                 setShowHint(false);
                 return false;
@@ -858,15 +860,10 @@ const ChessTrainer = () => {
                         </div>
                     )}
                 </div>
-            </div>
 
-            {/* ── MOBILE TOOLBAR ── */}
-            {/* We copy the bottom toolbar structure to display on mobile, or handle it smartly. 
-                Wait, if we hid the Right Panel entirely, the desktop gets the toolbar but mobile doesn't? 
-                Yes. Let's add the mobile toolbar explicitly here for cleaner layout. */}
-            <div className="md:hidden w-full flex-shrink-0 bg-[#0a0a0b] border-t border-white/10 z-20 pb-safe">
-                <div className="flex items-center justify-between p-3 relative">
-                    {/* Settings Popup */}
+                {/* ── DESKTOP TOOLBAR (Inside Right Panel on desktop only) ── */}
+                <div className="hidden md:flex w-full shrink-0 p-3 border-t border-white/10 items-center justify-between bg-[#0a0a0b] relative z-20 overflow-visible mt-auto">
+                    {/* Settings Popup Desktop */}
                     {isSettingsOpen && (
                         <div ref={settingsMenuRef} className="absolute bottom-[110%] left-2 w-72 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden text-[13px] font-semibold text-neutral-300 z-20">
                             <div className="px-4 py-3 border-b border-white/10">
@@ -1005,17 +1002,18 @@ const ChessTrainer = () => {
                         <button
                             onClick={goToNextStep}
                             disabled={currentPlyIndex >= maxPlyReached}
-                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${currentPlyIndex >= maxPlyReached ? 'text-neutral-600 bg-white/5 cursor-not-allowed' : 'bg-[#8B5CF6] hover:bg-[#7C3AED] text-white shadow-[0_0_15px_rgba(139,92,246,0.4)]'}`}
+                            className={`w-8 h-8 flex items-center justify-center rounded transition-all duration-200 ${currentPlyIndex >= maxPlyReached ? 'text-neutral-600 cursor-not-allowed' : 'hover:bg-white/10 hover:scale-110 text-neutral-300 hover:text-white'}`}
                         >
-                            <ChevronRight className="w-6 h-6" />
+                            <ChevronRight className="w-5 h-5" />
                         </button>
                     </div>
                 </div>
             </div>
 
-            {/* ── DESKTOP TOOLBAR (Inside Right Panel on desktop only) ── */}
-            <div className="hidden md:flex md:w-[380px] shrink-0 p-3 border-t border-white/10 items-center justify-between bg-[#0a0a0b] relative border-l border-white/5 fixed bottom-0 right-0 h-[65px] z-50 overflow-visible">
-                {/* Settings Popup Desktop */}
+            {/* ── MOBILE TOOLBAR ── */}
+            {/* The mobile toolbar appears below the Board Area and is separated out natively */}
+            <div className="md:hidden w-full flex-shrink-0 bg-[#0a0a0b] border-t border-white/10 z-20 pb-safe">
+                <div className="flex items-center justify-between p-3 relative">
                 {isSettingsOpen && (
                     <div className="absolute bottom-[110%] left-2 w-72 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden text-[13px] font-semibold text-neutral-300 z-[100]">
                         <div className="px-4 py-3 border-b border-white/10">
@@ -1032,7 +1030,7 @@ const ChessTrainer = () => {
                                         className={`flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all ${
                                             pieceTheme === theme.id
                                                 ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
-                                                : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
+                                                : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 hover:scale-105'
                                         }`}
                                     >
                                         <img src={getKnightPreviewUrl(theme.id)} alt={theme.label} className="w-8 h-8" loading="lazy" />
@@ -1084,7 +1082,7 @@ const ChessTrainer = () => {
                 
                 <button
                     onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                    className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-white/10 text-neutral-400 transition-colors"
+                    className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-white/10 hover:scale-105 text-neutral-400 hover:text-white transition-all duration-200"
                 >
                     <Settings className="w-[18px] h-[18px]" />
                 </button>
@@ -1131,7 +1129,7 @@ const ChessTrainer = () => {
                         )}
                         <button
                             onClick={() => setIsModeOpen(!isModeOpen)}
-                            className="flex items-center gap-2 px-5 py-2 rounded-md border border-white/10 hover:bg-white/5 text-neutral-300 transition-colors"
+                            className="flex items-center gap-2 px-5 py-2 rounded-md border border-white/10 hover:bg-white/10 hover:border-white/30 text-neutral-300 hover:text-white transition-all duration-200"
                         >
                             <span className="text-sm font-semibold">Mode</span>
                         </button>
@@ -1155,6 +1153,7 @@ const ChessTrainer = () => {
                     </button>
                 </div>
             </div>
+        </div>
 
             {/* Performance Report Modal */}
             {showReport && (

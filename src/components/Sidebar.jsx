@@ -61,41 +61,17 @@ const Sidebar = () => {
               <Link
                 key={link.name}
                 to={link.path}
-                className="flex items-center"
-                style={{
-                  gap: 12,
-                  padding: '12px 16px',
-                  borderRadius: 12,
-                  backgroundColor: isActive ? 'var(--bg-nav-active)' : 'transparent',
-                  opacity: isActive ? 1 : 0.6,
-                  transition: 'background-color 0.15s, opacity 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
-                    e.currentTarget.style.opacity = '0.8';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.opacity = '0.6';
-                  }
-                }}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
+                  isActive
+                    ? 'bg-[var(--bg-nav-active)] text-[#dab9ff] font-semibold opacity-100'
+                    : 'bg-transparent text-[#e3e2e3] font-normal opacity-60 hover:opacity-100 hover:bg-white/5'
+                }`}
               >
                 <link.icon
                   style={{ width: 24, height: 24, flexShrink: 0 }}
-                  color={isActive ? '#dab9ff' : '#e3e2e3'}
+                  className={`transition-colors ${isActive ? 'text-[#dab9ff]' : 'text-[#e3e2e3] group-hover:text-white'}`}
                 />
-                <span
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 14,
-                    lineHeight: '20px',
-                    fontWeight: isActive ? 600 : 400,
-                    color: isActive ? '#dab9ff' : '#e3e2e3',
-                  }}
-                >
+                <span className="font-body text-sm leading-5">
                   {link.name}
                 </span>
               </Link>
@@ -109,11 +85,12 @@ const Sidebar = () => {
         className="relative overflow-hidden"
         style={{
           borderRadius: 24,
-          border: '1px solid rgba(218,185,255,0.1)',
           backgroundColor: '#111417',
           padding: 17,
         }}
       >
+        {/* Overlay border */}
+        <div className="absolute inset-0 pointer-events-none" style={{ borderRadius: 'inherit', border: '1px solid rgba(218,185,255,0.5)', mixBlendMode: 'overlay', zIndex: 1 }} />
         {/* Glow effects */}
         <div
           className="absolute"
@@ -233,7 +210,6 @@ const Sidebar = () => {
                   style={{
                     padding: '3px 9px',
                     borderRadius: 24,
-                    border: '1px solid rgba(255,255,255,0.6)',
                     fontFamily: 'var(--font-body)',
                     fontSize: 12,
                     lineHeight: '16px',
@@ -241,6 +217,7 @@ const Sidebar = () => {
                     color: 'rgba(255,255,255,0.8)',
                   }}
                 >
+                  <span className="absolute inset-0 pointer-events-none" style={{ borderRadius: 'inherit', border: '1px solid rgba(255,255,255,0.8)', mixBlendMode: 'overlay' }} />
                   0 supporters
                 </span>
               </div>
@@ -248,10 +225,11 @@ const Sidebar = () => {
                 className="relative overflow-hidden"
                 style={{
                   borderRadius: 16,
-                  border: '1px dashed rgba(255,255,255,0.4)',
                   padding: '9px 13px',
                 }}
               >
+                {/* Overlay dashed border */}
+                <div className="absolute inset-0 pointer-events-none" style={{ borderRadius: 'inherit', border: '1px dashed rgba(255,255,255,0.6)', mixBlendMode: 'overlay', zIndex: 1 }} />
                 <div className="flex flex-col" style={{ gap: 4 }}>
                   <span
                     style={{

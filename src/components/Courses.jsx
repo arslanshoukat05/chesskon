@@ -303,11 +303,20 @@ const GlassCard = ({ children, className = '', style = {} }) => (
     className={`relative overflow-hidden ${className}`}
     style={{
       borderRadius: 'var(--radius-card)',
-      border: '1px solid rgba(255,255,255,0.15)',
       backgroundImage: 'linear-gradient(180deg, var(--card-gradient-from) 0%, var(--card-gradient-to) 100%)',
       ...style,
     }}
   >
+    {/* Overlay border using mix-blend-mode */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{
+        borderRadius: 'inherit',
+        border: '1px solid rgba(255,255,255,0.6)',
+        mixBlendMode: 'overlay',
+        zIndex: 1,
+      }}
+    />
     {children}
   </div>
 );
@@ -316,9 +325,18 @@ const GlassCard = ({ children, className = '', style = {} }) => (
 const GlassPill = ({ children, style = {}, className = '' }) => (
   <div
     className={`relative overflow-hidden ${className}`}
-    style={{ border: '1px solid rgba(255,255,255,0.4)', borderRadius: 16, ...style }}
+    style={{ borderRadius: 16, ...style }}
   >
-    <div className="absolute inset-0 pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.5)', mixBlendMode: 'overlay', borderRadius: 'inherit' }} />
+    {/* Overlay fill */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{ backgroundColor: 'rgba(255,255,255,0.5)', mixBlendMode: 'overlay', borderRadius: 'inherit' }}
+    />
+    {/* Overlay border */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{ border: '1px solid rgba(255,255,255,0.8)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }}
+    />
     {children}
   </div>
 );
@@ -327,9 +345,11 @@ const CourseCard = ({ course }) => (
   <GlassCard className="flex flex-row p-3 md:p-4 lg:p-[17px] gap-3 md:gap-4 hover:scale-[1.01] transition-transform duration-300">
     {/* Chessboard thumbnail */}
     <div
-      className="shrink-0 rounded-xl overflow-hidden border border-white/10"
+      className="relative shrink-0 rounded-xl overflow-hidden"
       style={{ alignSelf: 'flex-start' }}
     >
+      {/* Overlay border */}
+      <div className="absolute inset-0 pointer-events-none" style={{ border: '1px solid rgba(255,255,255,0.6)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }} />
       <div className="w-[100px] h-[100px] sm:w-[130px] sm:h-[130px] lg:w-[220px] lg:h-[220px]">
         <Chessboard
           position={course.fen}
@@ -354,7 +374,8 @@ const CourseCard = ({ course }) => (
               {course.description}
             </p>
           </div>
-          <div className="hidden md:flex flex-col items-end shrink-0 bg-white/5 rounded-xl border border-white/10 px-3 py-1.5">
+          <div className="relative hidden md:flex flex-col items-end shrink-0 overflow-hidden bg-white/5 rounded-xl px-3 py-1.5">
+            <div className="absolute inset-0 pointer-events-none" style={{ border: '1px solid rgba(255,255,255,0.6)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }} />
             <span className="text-[10px] text-neutral-400 font-bold tracking-wider">LINES</span>
             <span className="text-xl font-heading font-bold text-white leading-none">{course.linesTotal}</span>
           </div>
@@ -372,7 +393,7 @@ const CourseCard = ({ course }) => (
 
       {/* MOBILE CTA */}
       <div className="mt-auto pt-2 md:hidden flex justify-end items-end w-full">
-         <span className="text-[10px] text-neutral-500 font-bold">{course.linesTotal} lines total</span>
+        <span className="text-[10px] text-neutral-500 font-bold">{course.linesTotal} lines total</span>
       </div>
       <div className="mt-2 pt-2 md:hidden border-t border-white/10">
         <Link to={course.to} className="text-[11px] sm:text-xs font-bold text-neutral-300 hover:text-white flex items-center gap-1">
@@ -410,27 +431,27 @@ const Courses = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const enhancedCourses = courses.map((c, i) => {
-      try {
-          const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
-          if (data[c.id]) {
-              const completedLines = data[c.id].completedLines || [];
-              const uniqueCompleted = new Set(completedLines).size;
-              return {
-                  ...c,
-                  progress: Math.round(Math.min((uniqueCompleted / c.linesTotal) * 100, 100)),
-                  lastInteracted: data[c.id].lastInteracted || 0,
-                  defaultOrder: i
-              };
-          }
-      } catch (e) {}
-      return { ...c, progress: 0, lastInteracted: 0, defaultOrder: i };
+    try {
+      const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+      if (data[c.id]) {
+        const completedLines = data[c.id].completedLines || [];
+        const uniqueCompleted = new Set(completedLines).size;
+        return {
+          ...c,
+          progress: Math.round(Math.min((uniqueCompleted / c.linesTotal) * 100, 100)),
+          lastInteracted: data[c.id].lastInteracted || 0,
+          defaultOrder: i
+        };
+      }
+    } catch (e) { }
+    return { ...c, progress: 0, lastInteracted: 0, defaultOrder: i };
   });
 
   const sortedCourses = [...enhancedCourses].sort((a, b) => {
-      if (b.lastInteracted !== a.lastInteracted) {
-          return b.lastInteracted - a.lastInteracted;
-      }
-      return a.defaultOrder - b.defaultOrder;
+    if (b.lastInteracted !== a.lastInteracted) {
+      return b.lastInteracted - a.lastInteracted;
+    }
+    return a.defaultOrder - b.defaultOrder;
   });
 
   const filtered = sortedCourses.filter(c => {
@@ -451,19 +472,14 @@ const Courses = () => {
         {/* ── Header ── */}
         <div className="flex flex-col md:flex-row md:items-center justify-between px-4 pt-6 pb-4 md:px-11 md:pt-9 md:pb-7 gap-4">
           <div className="flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 4 }}>
-            <h1 className="font-heading text-3xl md:text-[40px] leading-tight font-bold text-white m-0">
-              Chess Opening Courses
+            <h1 className="font-heading text-3xl md:text-[40px] leading-tight font-bold text-white m-0 tracking-tight">
+              Master Openings. Win Faster.
             </h1>
             <p className="font-body text-xs md:text-sm text-neutral-400 m-0 px-4 md:px-0">
-              Join 500,000+ players already improving their game line by line.
+              Start exploiting your opponent's mistakes from move one.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center w-full md:w-auto" style={{ gap: 16 }}>
-            {/* Community button (Matches inspiration) */}
-            <div className="hidden md:flex items-center gap-2 px-4 py-2 border border-white/10 rounded-full bg-white/5 hover:bg-white/10 cursor-pointer transition-colors text-xs font-bold text-neutral-300">
-              🌍 Community Courses <ArrowRight className="w-3 h-3" />
-            </div>
-
             {/* Search */}
             <div className="relative overflow-hidden flex items-center w-full" style={{ maxWidth: 425, border: '1px solid rgba(255,255,255,0.15)', borderRadius: 16, padding: '12px 16px', gap: 12 }}>
               <div className="absolute inset-0 pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.5)', mixBlendMode: 'overlay', borderRadius: 'inherit' }} />
@@ -488,7 +504,7 @@ const Courses = () => {
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, lineHeight: '40px', fontWeight: 700, color: '#e3e2e3', margin: 0 }}>
               Discover
               <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 400, color: 'rgba(255,255,255,0.4)', marginLeft: 12 }}>
-                 ({filtered.length})
+                ({filtered.length})
               </span>
             </h2>
 
