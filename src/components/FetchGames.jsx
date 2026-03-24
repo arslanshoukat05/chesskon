@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, RefreshCw, Swords, AlertCircle, ChevronRight } from 'lucide-react';
 import { fetchChessComGames, fetchLichessGames } from '../utils/gameFetcher';
 
@@ -24,11 +24,21 @@ const SUGGESTIONS = {
  *   platform  – 'chess.com' | 'lichess'
  *   onSelectGame(pgn) – callback when user clicks Analyze
  */
-const FetchGames = ({ platform = 'chess.com', onSelectGame }) => {
-  const [username, setUsername] = useState('');
+const FetchGames = ({ platform = 'chess.com', onSelectGame, initialUsername = '' }) => {
+  const [username, setUsername] = useState(initialUsername);
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [hasAutoFetched, setHasAutoFetched] = useState(false);
+
+  /* ── Auto-fetch when initialUsername is provided from Dashboard ── */
+  useEffect(() => {
+    if (initialUsername && !hasAutoFetched) {
+      setHasAutoFetched(true);
+      handleFetch(initialUsername);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialUsername]);
 
   /* ── Fetch handler ── */
   const handleFetch = async (overrideUser) => {
@@ -92,7 +102,7 @@ const FetchGames = ({ platform = 'chess.com', onSelectGame }) => {
           onChange={e => setUsername(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') handleFetch(); }}
           placeholder={platform === 'chess.com' ? 'MagnusCarlsen' : 'DrNykterstein'}
-          className="w-full bg-[#0f1012] border border-white/5 rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-300 placeholder-neutral-600 focus:outline-none focus:border-[#81b64c]/60 font-mono"
+          className="w-full bg-[#0f1012] border border-white/5 rounded-lg pl-9 pr-3 py-2.5 text-sm text-neutral-300 placeholder-neutral-600 focus:outline-none focus:border-[#8B5CF6]/60 font-mono"
         />
       </div>
 
@@ -101,7 +111,7 @@ const FetchGames = ({ platform = 'chess.com', onSelectGame }) => {
         id="fetch-games-btn"
         onClick={() => handleFetch()}
         disabled={!username.trim() || loading}
-        className="w-full py-3 bg-[#d4a843] hover:bg-[#c9992e] disabled:opacity-50 text-[#1a1a1a] font-bold rounded-xl transition-colors shadow-lg flex justify-center items-center gap-2 text-[14px]"
+        className="w-full py-3 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white font-bold rounded-xl transition-colors shadow-lg flex justify-center items-center gap-2 text-[14px]"
       >
         {loading ? (
           <>
@@ -126,7 +136,7 @@ const FetchGames = ({ platform = 'chess.com', onSelectGame }) => {
               onClick={() => handleFetch(s.username)}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/5 text-[11px] text-neutral-300 hover:text-white transition-colors"
             >
-              <div className="w-4 h-4 rounded-full bg-[#d4a843]/30 flex items-center justify-center text-[8px] font-bold text-[#d4a843]">
+              <div className="w-4 h-4 rounded-full bg-[#8B5CF6]/30 flex items-center justify-center text-[8px] font-bold text-[#8B5CF6]">
                 {s.name[0]}
               </div>
               {s.name}
@@ -191,7 +201,7 @@ const FetchGames = ({ platform = 'chess.com', onSelectGame }) => {
               <button
                 onClick={() => onSelectGame(game.pgn)}
                 disabled={!game.pgn}
-                className="w-full py-2 rounded-lg bg-[#2b2d32] hover:bg-[#7ba646] border border-white/10 hover:border-[#7ba646] text-[12px] font-semibold text-neutral-300 hover:text-white flex items-center justify-center gap-1.5 transition-all disabled:opacity-30 disabled:pointer-events-none"
+                className="w-full py-2 rounded-lg bg-[#2b2d32] hover:bg-[#8B5CF6] border border-white/10 hover:border-[#8B5CF6] text-[12px] font-semibold text-neutral-300 hover:text-white flex items-center justify-center gap-1.5 transition-all disabled:opacity-30 disabled:pointer-events-none"
               >
                 Analyze Game <ChevronRight className="w-3.5 h-3.5" />
               </button>

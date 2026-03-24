@@ -6,7 +6,10 @@ import { Settings, Lightbulb, ChevronLeft, ChevronRight, BookOpen, Target, Flame
 
 import { openingsByCourse } from '../data/openingsByCourse';
 import Particles from './Particles';
+import Sidebar from './Sidebar';
 import { getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
+import { getMoveExplanation } from '../utils/chessExplanations';
+import { playMoveSound } from '../utils/audio';
 
 const OPENINGS_LIST = [
   { id: 'scotch', name: 'Scotch Game' },
@@ -40,13 +43,10 @@ const OPENINGS_LIST = [
   { id: 'kings-indian', name: "King's Indian" },
 ];
 
-const moveSound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3');
-const captureSound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/capture.mp3');
-const checkSound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-check.mp3');
-
 const ChessTrainer = () => {
     const navigate = useNavigate();
     const { courseId } = useParams();
+    const courseName = OPENINGS_LIST.find(o => o.id === courseId)?.name || (courseId ? courseId.charAt(0).toUpperCase() + courseId.slice(1) : 'Learn');
     const openings = openingsByCourse[courseId] || openingsByCourse.scotch;
     const gameRef = useRef(new Chess());
     const [fen, setFen] = useState(gameRef.current.fen());
@@ -163,9 +163,7 @@ const ChessTrainer = () => {
                 try {
                     const move = game.move(firstPly.move);
                     if (move) {
-                        if (game.inCheck()) { checkSound.currentTime = 0; checkSound.play().catch(()=>{}); }
-                        else if (move.captured) { captureSound.currentTime = 0; captureSound.play().catch(()=>{}); }
-                        else { moveSound.currentTime = 0; moveSound.play().catch(()=>{}); }
+                        playMoveSound(game, move);
                     }
                 } catch (e) {}
                 setFen(game.fen());
@@ -176,17 +174,44 @@ const ChessTrainer = () => {
         }
     }, [currentPlyIndex, plies, opponentColor]);
 
+    const markLineCompleted = useCallback(() => {
+        try {
+            if (playMode !== 'learn') return;
+            const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+            if (!data[courseId]) data[courseId] = { completedLines: [], currentLine: 0 };
+            if (!data[courseId].completedLines) data[courseId].completedLines = [];
+            
+            if (!data[courseId].completedLines.includes(currentLineIndex)) {
+                data[courseId].completedLines.push(currentLineIndex);
+            }
+            data[courseId].lastInteracted = Date.now();
+            localStorage.setItem('chesskon_progress', JSON.stringify(data));
+        } catch (e) {}
+    }, [courseId, currentLineIndex, playMode]);
+
     useEffect(() => {
         setPlayMode('learn');
         setShowReport(false);
         setPracticeQueue([]);
         setPracticeStats({ mastered: [], needsReview: [], currentDefect: null });
-        setCurrentLineIndex(0);
+        
+        let initialLine = 0;
+        try {
+            const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+            if (data[courseId] && data[courseId].currentLine !== undefined && data[courseId].currentLine < openings.length) {
+                initialLine = data[courseId].currentLine;
+            }
+            if (!data[courseId]) data[courseId] = { completedLines: [], currentLine: initialLine };
+            data[courseId].lastInteracted = Date.now();
+            localStorage.setItem('chesskon_progress', JSON.stringify(data));
+        } catch (e) {}
+
+        setCurrentLineIndex(initialLine);
         setIsModeOpen(false);
         setIsSettingsOpen(false);
         setIsSelectLineOpen(false);
         setTimeout(() => resetTrainer(), 0);
-    }, [courseId]);
+    }, [courseId, openings.length]);
 
     /* ── Board sizing (fill available space like Analysis) ── */
     useEffect(() => {
@@ -194,7 +219,7 @@ const ChessTrainer = () => {
             const vh = window.innerHeight;
             const vw = window.innerWidth;
             const sidePanelW = vw >= 768 ? 380 : 0;
-            const leftSidebarW = vw >= 768 ? 160 : 0;
+            const leftSidebarW = vw >= 1024 ? 300 : 0;
             const availableW = vw - sidePanelW - leftSidebarW - 40;
             const availableH = vh - 80;
             const nextSize = Math.max(300, Math.floor(Math.min(availableW, availableH) * 0.95));
@@ -212,6 +237,15 @@ const ChessTrainer = () => {
         setPlayMode('learn');
         setShowReport(false);
         setCurrentLineIndex(idx);
+        
+        try {
+            const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+            if (!data[courseId]) data[courseId] = { completedLines: [] };
+            data[courseId].currentLine = idx;
+            data[courseId].lastInteracted = Date.now();
+            localStorage.setItem('chesskon_progress', JSON.stringify(data));
+        } catch (e) {}
+
         setIsSelectLineOpen(false);
         setIsSettingsOpen(false);
         // Defer reset slightly to avoid state batching hiccups
@@ -220,24 +254,37 @@ const ChessTrainer = () => {
 
     function startPracticeMode() {
         setIsModeOpen(false);
-        setPlayMode('practice');
-        setShowReport(false);
-        setPracticeStats({ mastered: [], needsReview: [], currentDefect: null });
-        
-        // Shuffle all opening indices
-        const indices = openings.map((_, i) => i);
-        for (let i = indices.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [indices[i], indices[j]] = [indices[j], indices[i]];
-        }
-        
-        setPracticeQueue(indices);
-        
-        if (indices.length > 0) {
-            setCurrentLineIndex(indices[0]);
-            setTimeout(() => resetTrainer(), 0);
-        } else {
-            setShowReport(true);
+        try {
+            const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+            const completedLines = (data[courseId] && data[courseId].completedLines) ? data[courseId].completedLines : [];
+            
+            if (completedLines.length === 0) {
+                setFeedback({ type: 'error', message: "You haven't completed any variations to practice yet! Master some lines in Learn mode first." });
+                setTimeout(() => setFeedback(null), 4000);
+                return;
+            }
+
+            setPlayMode('practice');
+            setShowReport(false);
+            setPracticeStats({ mastered: [], needsReview: [], currentDefect: null });
+            
+            // Shuffle only completed opening indices
+            const indices = [...new Set(completedLines)];
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            
+            setPracticeQueue(indices);
+            
+            if (indices.length > 0) {
+                setCurrentLineIndex(indices[0]);
+                setTimeout(() => resetTrainer(), 0);
+            } else {
+                setShowReport(true);
+            }
+        } catch (e) {
+            console.error(e);
         }
     }
 
@@ -282,6 +329,7 @@ const ChessTrainer = () => {
             }
             gameRef.current = tempGame;
             setFen(tempGame.fen());
+            playMoveSound(tempGame, null);
             
             setIsComplete(false);
             setFeedback(null);
@@ -295,10 +343,12 @@ const ChessTrainer = () => {
         if (currentPlyIndex < maxPlyReached) {
             const nextPly = plies[currentPlyIndex];
             const tempGame = new Chess(gameRef.current.fen());
-            try { tempGame.move(nextPly.move); } catch(e) {}
+            let move;
+            try { move = tempGame.move(nextPly.move); } catch(e) {}
             
             gameRef.current = tempGame;
             setFen(tempGame.fen());
+            if (move) playMoveSound(tempGame, move);
             
             const newIndex = currentPlyIndex + 1;
             setCurrentPlyIndex(newIndex);
@@ -306,6 +356,7 @@ const ChessTrainer = () => {
             if (newIndex >= totalPlies) {
                 setIsComplete(true);
                 setFeedback({ type: 'success', message: "Line complete! Masterful play!" });
+                markLineCompleted();
             } else {
                 setFeedback(null);
             }
@@ -335,12 +386,7 @@ const ChessTrainer = () => {
 
         if (!move) return false;
 
-        // Play sound
-        try {
-            if (game.inCheck()) { checkSound.currentTime = 0; checkSound.play().catch(()=>{}); }
-            else if (move.captured) { captureSound.currentTime = 0; captureSound.play().catch(()=>{}); }
-            else { moveSound.currentTime = 0; moveSound.play().catch(()=>{}); }
-        } catch (e) {}
+        playMoveSound(game, move);
 
         if (move.san !== currentPly.move) {
             game.undo();
@@ -389,9 +435,7 @@ const ChessTrainer = () => {
                 const blackMove = game.move(nextPly.move);
                 try {
                     if (blackMove) {
-                        if (game.inCheck()) { checkSound.currentTime = 0; checkSound.play().catch(()=>{}); }
-                        else if (blackMove.captured) { captureSound.currentTime = 0; captureSound.play().catch(()=>{}); }
-                        else { moveSound.currentTime = 0; moveSound.play().catch(()=>{}); }
+                        playMoveSound(game, blackMove);
                     }
                 } catch (e) {}
 
@@ -415,6 +459,7 @@ const ChessTrainer = () => {
                          setTimeout(() => moveToNextPracticeVariation(), 1500);
                     } else {
                          setFeedback({ type: 'success', message: "Line complete! Masterful play!" });
+                         markLineCompleted();
                     }
                 } else {
                     setFeedback(null);
@@ -434,6 +479,7 @@ const ChessTrainer = () => {
                      setTimeout(() => moveToNextPracticeVariation(), 1500);
                 } else {
                      setFeedback({ type: 'success', message: "Line complete! Masterful play!" });
+                     markLineCompleted();
                 }
             } else {
                 setFeedback(null);
@@ -595,58 +641,41 @@ const ChessTrainer = () => {
     };
 
     return (
-        <div className="flex flex-col md:flex-row h-screen w-full text-white overflow-hidden bg-[#1a1c20]" onContextMenu={e => e.preventDefault()}>
+        <div className="flex flex-col md:flex-row h-screen w-full overflow-hidden bg-[#121314]" onContextMenu={e => e.preventDefault()}>
             {/* ── LEFT SIDEBAR ── */}
-            <div className="hidden md:flex flex-col w-40 bg-[#111215] border-r border-white/5 py-3 px-2 gap-1 shrink-0 z-30">
-                <Link to="/" className="flex items-center gap-2 px-2 py-2 rounded-xl bg-[#7ba646] hover:bg-[#6b943d] transition-colors mb-2 shadow-lg">
-                    <Crown className="w-5 h-5 text-white shrink-0" />
-                    <span className="text-[13px] font-bold text-white truncate">Chess Trainer</span>
-                </Link>
-                <div className="relative group">
-                    <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-neutral-400 hover:text-white">
-                        <BookOpen className="w-4 h-4 shrink-0" />
-                        <span className="text-[12px] font-semibold truncate">Openings</span>
-                        <ChevronDown className="w-3 h-3 ml-auto opacity-50" />
-                    </button>
-                    {/* Flyout Wrapper (padding bridges the gap) */}
-                    <div className="absolute left-full top-0 pl-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-                        <div className="w-52 max-h-[70vh] flex flex-col bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden">
-                            <div className="px-3 py-2 text-[10px] uppercase tracking-wider text-neutral-500 font-bold shrink-0 bg-[#1f2024] border-b border-white/5 z-10">
-                                Openings
-                            </div>
-                            <div className="overflow-y-auto styled-scroll py-1">
-                                {OPENINGS_LIST.map(o => (
-                                    <Link key={o.id} to={`/course/${o.id}`} className="block px-3 py-1.5 text-[12px] text-neutral-300 hover:text-white hover:bg-white/5 transition-colors truncate">
-                                        {o.name}
-                                    </Link>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <Link to="/analysis" className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-neutral-400 hover:text-white mt-1">
-                    <Activity className="w-4 h-4 shrink-0" />
-                    <span className="text-[12px] font-semibold truncate">Analysis</span>
-                </Link>
-                <Link to="/puzzles" className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-neutral-400 hover:text-white mt-1">
-                    <Puzzle className="w-4 h-4 shrink-0" />
-                    <span className="text-[12px] font-semibold truncate">Puzzles</span>
-                </Link>
-
-                <div className="flex-1" />
-                <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-pink-500/20 transition-colors text-neutral-400 hover:text-pink-400 group">
-                    <Heart className="w-4 h-4 shrink-0 group-hover:fill-pink-400" />
-                    <span className="text-[12px] font-semibold truncate">Support Us</span>
-                </button>
-                <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-amber-500/20 transition-colors text-neutral-400 hover:text-amber-400">
-                    <Trophy className="w-4 h-4 shrink-0" />
-                    <span className="text-[12px] font-semibold truncate">Top Donors</span>
-                </button>
-            </div>
+            <Sidebar />
 
             {/* ── BOARD AREA ── */}
-            <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center p-0 md:p-2 gap-0">
+            <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center px-4 pt-4 pb-0 md:p-2 gap-3 md:gap-0">
+                {/* ── MOBILE HEADER & INSTRUCTION (Hidden on desktop) ── */}
+                <div className="w-full md:hidden flex flex-col gap-4 max-w-[500px]">
+                   {/* Mobile Header (Matches Inspiration) */}
+                   <div className="flex items-center justify-between w-full">
+                       <button onClick={() => window.history.back()} className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 text-white transition-colors">
+                           <ChevronLeft className="w-5 h-5" />
+                       </button>
+                       <div className="flex items-center gap-2 bg-[#8B5CF6]/10 px-4 py-2 rounded-xl border border-[#8B5CF6]/20 shadow-[0_0_15px_rgba(139,92,246,0.15)]">
+                           {playMode === 'practice' ? <Target className="w-4 h-4 text-red-500" /> : <BookOpen className="w-4 h-4 text-[#8B5CF6]" />}
+                           <span className="text-[13px] font-bold text-white tracking-wide">{playMode === 'practice' ? 'Practice' : courseName}</span>
+                           <span className="text-[11px] text-[#dab9ff] font-mono ml-1 font-bold">
+                               #{playMode === 'practice' ? practiceStats.mastered.length + practiceStats.needsReview.length + 1 : currentPlyIndex}
+                           </span>
+                       </div>
+                   </div>
+                   
+                   {/* Mobile Instruction Bubble (Matches Inspiration) */}
+                   <div className="w-full bg-[#f8f9fa] text-neutral-900 p-4 rounded-2xl shadow-xl border border-black/5 relative relative z-10">
+                      <div className="font-semibold text-[15px] leading-snug tracking-tight">
+                         {playMode === 'practice' ? (
+                             "Practice Mode Active: No hints allowed."
+                         ) : (
+                             isComplete ? "🎉 Variation Mastered! Ready for the next one?" : (isEditing ? "Reviewing past moves..." : currentInstruction || "Your turn!")
+                         )}
+                      </div>
+                      <div className="absolute -bottom-2 left-6 w-4 h-4 bg-[#f8f9fa] transform rotate-45 border-r border-b border-black/5" />
+                   </div>
+                </div>
+
                 {/* Progress bar */}
                 <div className="w-full flex justify-center mb-2">
                     <div className="w-[60%] max-w-[500px] bg-white/10 rounded-full h-2 overflow-hidden flex">
@@ -678,14 +707,14 @@ const ChessTrainer = () => {
                                 <div className="p-4 border-b border-white/10">
                                     <h3 className="text-white font-bold text-lg">Select Variation</h3>
                                 </div>
-                                <div className="max-h-60 overflow-y-auto styled-scroll">
+                                <div className="max-h-[400px] overflow-y-auto styled-scroll">
                                     {openings.map((line, idx) => (
                                         <button
                                             key={line.id}
                                             onClick={() => changeLine(idx)}
                                             className={`w-full text-left px-4 py-3 hover:bg-white/5 border-b border-white/5 transition-colors ${currentLineIndex === idx ? 'bg-white/10' : ''}`}
                                         >
-                                            <p className={`font-semibold ${currentLineIndex === idx ? 'text-[#7ba646]' : 'text-neutral-300'}`}>{line.name}</p>
+                                            <p className={`font-semibold ${currentLineIndex === idx ? 'text-[#8B5CF6]' : 'text-neutral-300'}`}>{line.name}</p>
                                             <p className="text-neutral-500 text-xs mt-1">{line.description}</p>
                                         </button>
                                     ))}
@@ -735,42 +764,41 @@ const ChessTrainer = () => {
             </div>
 
             {/* ── RIGHT PANEL ── */}
-            <div className={`w-full md:w-[380px] shrink-0 flex flex-col bg-[#1f2024] border-l border-white/5 overflow-hidden transition-opacity ${isSelectLineOpen ? 'opacity-30' : 'opacity-100'}`} style={{ height: '100vh' }}>
-                {/* Header */}
-                <div className="flex flex-col gap-1 p-4 border-b border-white/10 shrink-0">
-                    <div className="flex items-center gap-2">
-                        <Link to="/" className="p-1 hover:bg-white/10 rounded-md transition-colors text-neutral-400 hover:text-white mr-2">
-                            <Home className="w-[18px] h-[18px]" />
-                        </Link>
+            <div className={`hidden md:flex w-full md:w-[380px] shrink-0 flex-col relative overflow-hidden transition-opacity ${isSelectLineOpen ? 'opacity-30' : 'opacity-100'}`} style={{ height: '100vh', backgroundColor: '#0a0a0b', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
+                {/* Subtle glow inside right panel */}
+                <div className="absolute top-[-50px] right-[-50px] w-48 h-48 bg-[#8B5CF6] mix-blend-screen opacity-10 blur-[80px] pointer-events-none" />
+                
+                {/* Desktop Header */}
+                <div className="flex flex-col gap-3 p-5 border-b border-white/10 shrink-0 relative z-10">
+                    <div className="flex items-center gap-3">
                         {playMode === 'practice' ? (
                             <Target className="w-5 h-5 text-red-500" />
                         ) : (
-                            <BookOpen className="w-5 h-5 text-[#7ba646]" />
+                            <BookOpen className="w-5 h-5 text-[#8B5CF6]" />
                         )}
-                        <span className="text-[15px] font-bold text-white">
-                            {playMode === 'practice' ? 'Practice' : 'Learn'}
+                        <span className="text-lg font-bold text-white tracking-wide">
+                            {playMode === 'practice' ? 'Practice' : courseName}
                         </span>
-                        <span className="ml-auto text-xs text-neutral-500 font-mono">
+                        <span className="ml-auto text-xs text-neutral-500 font-mono font-medium tracking-wider">
                             {playMode === 'practice'
-                                ? `Line ${openings.length - practiceQueue.length} / ${openings.length}`
+                                ? `Line ${practiceStats.mastered.length + practiceStats.needsReview.length + 1} / ${practiceStats.mastered.length + practiceStats.needsReview.length + practiceQueue.length}`
                                 : `Ply ${currentPlyIndex} / ${totalPlies}`
                             }
                         </span>
                     </div>
                     {!showReport && selectedLine && (
-                        <div className="flex items-center gap-2 mt-1 pl-7">
-                            <span className="text-[14px] font-medium text-neutral-400 leading-tight">
-                                {playMode === 'practice' ? '???' : selectedLine.name}
-                            </span>
-                            {playMode !== 'practice' && (
-                                <button
-                                    onClick={() => setIsSelectLineOpen(true)}
-                                    className="p-1 hover:bg-white/10 rounded transition-colors text-neutral-500 hover:text-white"
-                                    title="Select Line"
-                                >
-                                    <ChevronRight className="w-4 h-4" />
-                                </button>
-                            )}
+                        <div className="mt-1">
+                            <button
+                                onClick={() => playMode !== 'practice' && setIsSelectLineOpen(true)}
+                                className={`group flex items-center justify-between w-full px-3 py-2 rounded-xl border border-white/10 bg-white/5 transition-all outline-none ${playMode !== 'practice' ? 'hover:bg-white/10 hover:border-white/20 cursor-pointer' : 'cursor-default'}`}
+                            >
+                                <span className={`text-[14px] font-semibold leading-tight ${playMode === 'practice' ? 'text-neutral-500' : 'text-neutral-300 group-hover:text-white transition-colors'}`}>
+                                    {playMode === 'practice' ? '???' : selectedLine.name}
+                                </span>
+                                {playMode !== 'practice' && (
+                                    <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:text-white transition-colors" />
+                                )}
+                            </button>
                         </div>
                     )}
                 </div>
@@ -787,9 +815,38 @@ const ChessTrainer = () => {
                             {playMode === 'practice' ? (
                                 "Practice Mode Active: No hints allowed."
                             ) : (
-                                isComplete
-                                    ? "Excellent! You've completed the line. Hit reset or pick another variation!"
-                                    : (isEditing ? "Reviewing past moves..." : currentInstruction || "Your turn!")
+                                isComplete ? (
+                                    <div className="flex flex-col gap-3">
+                                        <div className="flex items-center gap-2 text-[#8B5CF6] font-bold text-base">
+                                            <span>🎉 Variation Mastered!</span>
+                                        </div>
+                                        <p className="text-neutral-300 text-sm">
+                                            Excellent job completing this line. Ready for the next one?
+                                        </p>
+                                        <button
+                                            onClick={() => {
+                                                if (currentLineIndex < openings.length - 1) {
+                                                    changeLine(currentLineIndex + 1);
+                                                } else {
+                                                    resetTrainer();
+                                                }
+                                            }}
+                                            className="mt-2 w-full py-2.5 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-bold rounded-xl transition-all shadow-lg active:scale-95 flex justify-center items-center gap-2"
+                                        >
+                                            {currentLineIndex < openings.length - 1 ? 'Play Next Variation' : 'Reset Course'}
+                                            {currentLineIndex < openings.length - 1 && <ChevronRight className="w-4 h-4" />}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col gap-2">
+                                        <span>{isEditing ? "Reviewing past moves..." : currentInstruction || "Your turn!"}</span>
+                                        {!isEditing && playMode === 'learn' && plies[currentPlyIndex] && (
+                                            <span className="text-[#dab9ff] opacity-90 text-[13px] italic leading-snug">
+                                                💡 {getMoveExplanation(plies[currentPlyIndex].move)}
+                                            </span>
+                                        )}
+                                    </div>
+                                )
                             )}
                         </div>
                     </div>
@@ -801,9 +858,14 @@ const ChessTrainer = () => {
                         </div>
                     )}
                 </div>
+            </div>
 
-                {/* Bottom Toolbar */}
-                <div className="p-3 border-t border-white/10 flex items-center justify-between shrink-0 relative">
+            {/* ── MOBILE TOOLBAR ── */}
+            {/* We copy the bottom toolbar structure to display on mobile, or handle it smartly. 
+                Wait, if we hid the Right Panel entirely, the desktop gets the toolbar but mobile doesn't? 
+                Yes. Let's add the mobile toolbar explicitly here for cleaner layout. */}
+            <div className="md:hidden w-full flex-shrink-0 bg-[#0a0a0b] border-t border-white/10 z-20 pb-safe">
+                <div className="flex items-center justify-between p-3 relative">
                     {/* Settings Popup */}
                     {isSettingsOpen && (
                         <div ref={settingsMenuRef} className="absolute bottom-[110%] left-2 w-72 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden text-[13px] font-semibold text-neutral-300 z-20">
@@ -820,13 +882,13 @@ const ChessTrainer = () => {
                                             onClick={() => handlePieceThemeChange(theme.id)}
                                             className={`flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all ${
                                                 pieceTheme === theme.id
-                                                    ? 'border-[#d4a843] bg-[#d4a843]/10'
+                                                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
                                                     : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                                             }`}
                                         >
                                             <img src={getKnightPreviewUrl(theme.id)} alt={theme.label} className="w-8 h-8" loading="lazy" />
                                             <span className={`text-[9px] font-bold ${
-                                                pieceTheme === theme.id ? 'text-[#d4a843]' : 'text-neutral-500'
+                                                pieceTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-500'
                                             }`}>{theme.label}</span>
                                         </button>
                                     ))}
@@ -841,7 +903,7 @@ const ChessTrainer = () => {
                                             onClick={() => handleBoardThemeChange(theme.id)}
                                             className={`flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all ${
                                                 boardTheme === theme.id
-                                                    ? 'border-[#d4a843] bg-[#d4a843]/10'
+                                                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
                                                     : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                                             }`}
                                         >
@@ -854,7 +916,7 @@ const ChessTrainer = () => {
                                                 })}
                                             </div>
                                             <span className={`text-[9px] font-bold ${
-                                                boardTheme === theme.id ? 'text-[#d4a843]' : 'text-neutral-500'
+                                                boardTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-500'
                                             }`}>{theme.label}</span>
                                         </button>
                                     ))}
@@ -880,10 +942,24 @@ const ChessTrainer = () => {
 
                     <div className="flex items-center gap-2">
                         <button
-                            onClick={() => setShowHint(!showHint)}
+                            onClick={() => {
+                                if (showHint) {
+                                    // Auto-move triggered on double click
+                                    const currentPly = plies[currentPlyIndex];
+                                    if (currentPly && currentPly.color === playerColor) {
+                                        const tempGame = new Chess(gameRef.current.fen());
+                                        const move = tempGame.move(currentPly.move);
+                                        if (move) {
+                                            tryMove(move.from, move.to, move.promotion);
+                                        }
+                                    }
+                                } else {
+                                    setShowHint(true);
+                                }
+                            }}
                             disabled={isEditing || playMode === 'practice' || showReport}
                             className={`flex items-center gap-2 px-4 py-2 rounded-md border border-white/10 transition-colors ${
-                                (isEditing || playMode === 'practice' || showReport) ? 'opacity-30 cursor-not-allowed' : 'hover:bg-white/5 text-[#7ba646]'
+                                (isEditing || playMode === 'practice' || showReport) ? 'opacity-30 cursor-not-allowed' : 'hover:bg-white/5 text-[#8B5CF6]'
                             }`}
                         >
                             <Lightbulb className="w-[18px] h-[18px]" />
@@ -894,7 +970,7 @@ const ChessTrainer = () => {
                             {isModeOpen && (
                                 <div ref={modeMenuRef} className="absolute bottom-[110%] right-0 w-64 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-2 font-medium z-20">
                                     <button onClick={startLearnMode} className={`flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left ${playMode === 'learn' ? 'bg-white/5' : 'group'}`}>
-                                        <BookOpen className={`w-6 h-6 flex-shrink-0 ${playMode === 'learn' ? 'text-[#7ba646]' : 'text-[#7ba646] opacity-50 group-hover:opacity-100'}`} />
+                                        <BookOpen className={`w-6 h-6 flex-shrink-0 ${playMode === 'learn' ? 'text-[#8B5CF6]' : 'text-[#8B5CF6] opacity-50 group-hover:opacity-100'}`} />
                                         <div className="flex flex-col">
                                             <span className={`text-sm font-bold ${playMode === 'learn' ? 'text-white' : 'text-neutral-300 opacity-50 group-hover:opacity-100'}`}>Learn</span>
                                             <span className="text-neutral-500 text-xs">Explore your repertoire</span>
@@ -905,34 +981,6 @@ const ChessTrainer = () => {
                                         <div className="flex flex-col">
                                             <span className={`text-sm font-bold ${playMode === 'practice' ? 'text-white' : 'text-neutral-300 opacity-50 group-hover:opacity-100'}`}>Practice</span>
                                             <span className="text-neutral-500 text-xs">Test your repertoire</span>
-                                        </div>
-                                    </button>
-                                    <button className="flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left group">
-                                        <Flame className="w-6 h-6 text-orange-400 flex-shrink-0 opacity-50 group-hover:opacity-100" />
-                                        <div className="flex flex-col">
-                                            <span className="text-neutral-300 text-sm font-bold opacity-50 group-hover:opacity-100">Drill</span>
-                                            <span className="text-neutral-500 text-xs">Learn 3 lines to unlock</span>
-                                        </div>
-                                    </button>
-                                    <button className="flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left group">
-                                        <Hourglass className="w-6 h-6 text-yellow-500 flex-shrink-0 opacity-50 group-hover:opacity-100" />
-                                        <div className="flex flex-col">
-                                            <span className="text-neutral-300 text-sm font-bold opacity-50 group-hover:opacity-100">Time Trials</span>
-                                            <span className="text-neutral-500 text-xs">Learn 3 lines to unlock</span>
-                                        </div>
-                                    </button>
-                                    <button className="flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left group">
-                                        <Puzzle className="w-6 h-6 text-green-500 flex-shrink-0 opacity-50 group-hover:opacity-100" />
-                                        <div className="flex flex-col">
-                                            <span className="text-neutral-300 text-sm font-bold opacity-50 group-hover:opacity-100">Puzzles</span>
-                                            <span className="text-neutral-500 text-xs">Learn 2 lines to unlock</span>
-                                        </div>
-                                    </button>
-                                    <button className="flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left group">
-                                        <Swords className="w-6 h-6 text-purple-500 flex-shrink-0 opacity-50 group-hover:opacity-100" />
-                                        <div className="flex flex-col">
-                                            <span className="text-neutral-300 text-sm font-bold opacity-50 group-hover:opacity-100">Arena</span>
-                                            <span className="text-neutral-500 text-xs">Learn 2 lines to unlock</span>
                                         </div>
                                     </button>
                                 </div>
@@ -950,18 +998,161 @@ const ChessTrainer = () => {
                         <button
                             onClick={goToPreviousStep}
                             disabled={currentPlyIndex === 0}
-                            className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${currentPlyIndex === 0 ? 'text-neutral-600 cursor-not-allowed' : 'hover:bg-white/10 text-neutral-300 hover:text-white'}`}
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${currentPlyIndex === 0 ? 'text-neutral-600 bg-white/5 cursor-not-allowed' : 'bg-white/10 hover:bg-white/20 text-white shadow-lg'}`}
                         >
-                            <ChevronLeft className="w-5 h-5" />
+                            <ChevronLeft className="w-6 h-6" />
                         </button>
                         <button
                             onClick={goToNextStep}
                             disabled={currentPlyIndex >= maxPlyReached}
-                            className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${currentPlyIndex >= maxPlyReached ? 'text-neutral-600 cursor-not-allowed' : 'hover:bg-white/10 text-neutral-300 hover:text-white'}`}
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors ${currentPlyIndex >= maxPlyReached ? 'text-neutral-600 bg-white/5 cursor-not-allowed' : 'bg-[#8B5CF6] hover:bg-[#7C3AED] text-white shadow-[0_0_15px_rgba(139,92,246,0.4)]'}`}
                         >
-                            <ChevronRight className="w-5 h-5" />
+                            <ChevronRight className="w-6 h-6" />
                         </button>
                     </div>
+                </div>
+            </div>
+
+            {/* ── DESKTOP TOOLBAR (Inside Right Panel on desktop only) ── */}
+            <div className="hidden md:flex md:w-[380px] shrink-0 p-3 border-t border-white/10 items-center justify-between bg-[#0a0a0b] relative border-l border-white/5 fixed bottom-0 right-0 h-[65px] z-50 overflow-visible">
+                {/* Settings Popup Desktop */}
+                {isSettingsOpen && (
+                    <div className="absolute bottom-[110%] left-2 w-72 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden text-[13px] font-semibold text-neutral-300 z-[100]">
+                        <div className="px-4 py-3 border-b border-white/10">
+                            <div className="text-xs text-neutral-500 font-semibold">Settings</div>
+                            <div className="text-base font-bold text-white">Board</div>
+                        </div>
+                        <div className="p-3">
+                            <div className="text-[11px] uppercase tracking-wider text-neutral-500 font-bold mb-2">Piece Style</div>
+                            <div className="grid grid-cols-3 gap-1.5 mb-3">
+                                {PIECE_THEMES.map(theme => (
+                                    <button
+                                        key={theme.id}
+                                        onClick={() => handlePieceThemeChange(theme.id)}
+                                        className={`flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all ${
+                                            pieceTheme === theme.id
+                                                ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
+                                                : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
+                                        }`}
+                                    >
+                                        <img src={getKnightPreviewUrl(theme.id)} alt={theme.label} className="w-8 h-8" loading="lazy" />
+                                        <span className={`text-[9px] font-bold ${
+                                            pieceTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-500'
+                                        }`}>{theme.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="p-3 border-t border-white/10">
+                            <div className="text-[11px] uppercase tracking-wider text-neutral-500 font-bold mb-2">Board Color</div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {BOARD_THEMES.map(theme => (
+                                    <button
+                                        key={theme.id}
+                                        onClick={() => handleBoardThemeChange(theme.id)}
+                                        className={`flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all ${
+                                            boardTheme === theme.id
+                                                ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
+                                                : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
+                                        }`}
+                                    >
+                                        <div className="w-8 h-8 grid grid-cols-4 grid-rows-4 rounded overflow-hidden">
+                                            {Array.from({ length: 16 }).map((_, i) => {
+                                                const row = Math.floor(i / 4);
+                                                const col = i % 4;
+                                                const isLight = (row + col) % 2 === 0;
+                                                return <div key={i} style={{ backgroundColor: isLight ? theme.light : theme.dark }} />;
+                                            })}
+                                        </div>
+                                        <span className={`text-[9px] font-bold ${
+                                            boardTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-500'
+                                        }`}>{theme.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="border-t border-white/10">
+                            <button
+                                className="flex items-center justify-between w-full px-4 py-3 hover:bg-white/5 transition-colors text-red-400"
+                                onClick={() => { resetTrainer(); setIsSettingsOpen(false); }}
+                            >
+                                <span>Reset Progress</span>
+                            </button>
+                        </div>
+                    </div>
+                )}
+                
+                <button
+                    onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+                    className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-white/10 text-neutral-400 transition-colors"
+                >
+                    <Settings className="w-[18px] h-[18px]" />
+                </button>
+
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => {
+                            if (showHint) {
+                                const currentPly = plies[currentPlyIndex];
+                                if (currentPly && currentPly.color === playerColor) {
+                                    const tempGame = new Chess(gameRef.current.fen());
+                                    const move = tempGame.move(currentPly.move);
+                                    if (move) { tryMove(move.from, move.to, move.promotion); }
+                                }
+                            } else { setShowHint(true); }
+                        }}
+                        disabled={isEditing || playMode === 'practice' || showReport}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-md border border-white/10 transition-colors ${
+                            (isEditing || playMode === 'practice' || showReport) ? 'opacity-30 cursor-not-allowed' : 'hover:bg-white/5 text-[#8B5CF6]'
+                        }`}
+                    >
+                        <Lightbulb className="w-[18px] h-[18px]" />
+                        <span className="text-sm font-semibold">Hint</span>
+                    </button>
+
+                    <div className="relative z-[100]">
+                        {isModeOpen && (
+                            <div className="absolute bottom-[110%] right-0 w-64 bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden py-2 font-medium">
+                                <button onClick={startLearnMode} className={`flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left ${playMode === 'learn' ? 'bg-white/5' : 'group'}`}>
+                                    <BookOpen className={`w-6 h-6 flex-shrink-0 ${playMode === 'learn' ? 'text-[#8B5CF6]' : 'text-[#8B5CF6] opacity-50 group-hover:opacity-100'}`} />
+                                    <div className="flex flex-col">
+                                        <span className={`text-sm font-bold ${playMode === 'learn' ? 'text-white' : 'text-neutral-300 opacity-50 group-hover:opacity-100'}`}>Learn</span>
+                                        <span className="text-neutral-500 text-xs">Explore your repertoire</span>
+                                    </div>
+                                </button>
+                                <button onClick={startPracticeMode} className={`flex items-center gap-4 w-full px-4 py-3 hover:bg-white/5 transition-colors text-left ${playMode === 'practice' ? 'bg-white/5' : 'group'}`}>
+                                    <Target className={`w-6 h-6 flex-shrink-0 ${playMode === 'practice' ? 'text-red-500' : 'text-red-500 opacity-50 group-hover:opacity-100'}`} />
+                                    <div className="flex flex-col">
+                                        <span className={`text-sm font-bold ${playMode === 'practice' ? 'text-white' : 'text-neutral-300 opacity-50 group-hover:opacity-100'}`}>Practice</span>
+                                        <span className="text-neutral-500 text-xs">Test your repertoire</span>
+                                    </div>
+                                </button>
+                            </div>
+                        )}
+                        <button
+                            onClick={() => setIsModeOpen(!isModeOpen)}
+                            className="flex items-center gap-2 px-5 py-2 rounded-md border border-white/10 hover:bg-white/5 text-neutral-300 transition-colors"
+                        >
+                            <span className="text-sm font-semibold">Mode</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-1">
+                    <button
+                        onClick={goToPreviousStep}
+                        disabled={currentPlyIndex === 0}
+                        className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${currentPlyIndex === 0 ? 'text-neutral-600 cursor-not-allowed' : 'hover:bg-white/10 text-neutral-300 hover:text-white'}`}
+                    >
+                        <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                        onClick={goToNextStep}
+                        disabled={currentPlyIndex >= maxPlyReached}
+                        className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${currentPlyIndex >= maxPlyReached ? 'text-neutral-600 cursor-not-allowed' : 'hover:bg-white/10 text-neutral-300 hover:text-white'}`}
+                    >
+                        <ChevronRight className="w-5 h-5" />
+                    </button>
                 </div>
             </div>
 
@@ -978,7 +1169,7 @@ const ChessTrainer = () => {
                         <p className="text-neutral-500 mb-8 font-medium">Your practice session results have been tabulated.</p>
                         <div className="text-6xl font-black text-white mb-8 border-b border-white/10 pb-8 tracking-tighter">
                             {practiceStats.mastered.length}
-                            <span className="text-neutral-500 text-3xl font-medium tracking-normal"> / {openings.length} lines mastered</span>
+                            <span className="text-neutral-500 text-3xl font-medium tracking-normal"> / {practiceStats.mastered.length + practiceStats.needsReview.length} lines mastered</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
                             {practiceStats.needsReview.length > 0 ? (
@@ -1005,16 +1196,16 @@ const ChessTrainer = () => {
                                 </div>
                             )}
                             <div>
-                                <h3 className="text-sm font-bold text-green-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                                <h3 className="text-sm font-bold text-purple-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <div className="w-2 h-2 rounded-full bg-purple-500"></div>
                                     Mastered ({practiceStats.mastered.length})
                                 </h3>
                                 {practiceStats.mastered.length > 0 ? (
                                     <ul className="text-sm space-y-2 max-h-60 overflow-y-auto pr-2 styled-scroll">
                                         {practiceStats.mastered.map((name, i) => (
                                             <li key={i} className="flex items-start gap-3 p-2 hover:bg-white/5 rounded-lg transition-colors">
-                                                <div className="w-5 h-5 rounded-full bg-green-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                                                    <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                                                <div className="w-5 h-5 rounded-full bg-purple-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                                                    <div className="w-2 h-2 rounded-full bg-purple-500"></div>
                                                 </div>
                                                 <span className="font-medium text-white">{name}</span>
                                             </li>
@@ -1027,7 +1218,7 @@ const ChessTrainer = () => {
                         </div>
                         <button
                             onClick={startLearnMode}
-                            className="w-full py-4 bg-[#7ba646] hover:bg-[#6b943d] text-white text-lg font-bold rounded-2xl transition-all shadow-xl active:scale-[0.98]"
+                            className="w-full py-4 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-lg font-bold rounded-2xl transition-all shadow-xl active:scale-[0.98]"
                         >
                             Return to Learn Mode
                         </button>

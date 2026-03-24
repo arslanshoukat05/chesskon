@@ -1,56 +1,89 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Irish+Grover&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --analysis-bg: #0f1115;
-  --analysis-panel: #1b1c20;
-  --analysis-panel-2: #212327;
-  --analysis-card: #ffffff;
-  --analysis-accent: #81b64c;
-  --analysis-accent-2: #4f86d4;
-  --analysis-text: #e6e8eb;
-  --analysis-muted: #8c9199;
-  --analysis-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  /* ── Design System (Figma) ── */
+  --primary: #dab9ff;
+  --primary-gradient-start: #dab9ff;
+  --primary-gradient-end: #bb86fc;
+  --primary-dark: #2a0053;
+  --primary-soft: rgba(166, 132, 255, 0.1);
+  --secondary: #06B6D4;
+  --secondary-soft: rgba(6, 182, 212, 0.15);
+  --bg-root: #121314;
+  --bg-sidebar: #0d0e0f;
+  --bg-panel: #161618;
+  --bg-panel-2: #1E1E22;
+  --bg-card: #1A1A1E;
+  --bg-nav-active: #1f2021;
+  --text-primary: #e3e2e3;
+  --text-muted: rgba(255, 255, 255, 0.6);
+  --text-muted-2: rgba(255, 255, 255, 0.7);
+  --text-subtitle: rgba(205, 195, 212, 0.6);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-card: rgba(255, 255, 255, 0.4);
+  --glow-purple: rgba(166, 132, 255, 0.5);
+  --card-gradient-from: rgba(30, 24, 45, 0.96);
+  --card-gradient-to: rgba(16, 17, 24, 0.98);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --radius-card: 34px;
+  --radius-button: 16px;
+  --radius-inner: 12px;
+  --font-heading: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-logo: 'Irish Grover', cursive;
+
+  /* Legacy aliases (for gradual migration) */
+  --analysis-bg: var(--bg-root);
+  --analysis-panel: var(--bg-panel);
+  --analysis-panel-2: var(--bg-panel-2);
+  --analysis-accent: var(--primary);
+  --analysis-accent-2: var(--secondary);
+  --analysis-text: var(--text-primary);
+  --analysis-muted: rgba(140, 140, 150, 1);
+  --analysis-shadow: var(--shadow-lg);
   --analysis-radius: 18px;
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-body);
 }
 
 @layer base {
   body {
     @apply text-gray-100;
-    background: var(--analysis-bg);
-    font-family: var(--font-sans);
+    background: var(--bg-root);
+    font-family: var(--font-body);
   }
 }
 
 .analysis-root {
   background:
-    radial-gradient(1000px 480px at 12% -10%, rgba(76, 116, 160, 0.28), transparent 60%),
-    radial-gradient(900px 600px at 88% 0%, rgba(129, 182, 76, 0.22), transparent 55%),
-    #0f1115;
+    radial-gradient(1000px 480px at 12% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(900px 600px at 88% 0%, rgba(6, 182, 212, 0.14), transparent 55%),
+    var(--bg-root);
 }
 
 .analysis-panel {
-  background: var(--analysis-panel);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  background: var(--bg-panel);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 .analysis-panel-subtle {
-  background: var(--analysis-panel-2);
+  background: var(--bg-panel-2);
 }
 
 .analysis-card {
-  background: var(--analysis-card);
-  color: #101214;
-  box-shadow: var(--analysis-shadow);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
 }
 
 .styled-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(129, 182, 76, 0.6) rgba(0, 0, 0, 0.2);
+  scrollbar-color: rgba(139, 92, 246, 0.5) rgba(0, 0, 0, 0.2);
 }
 
 .styled-scroll::-webkit-scrollbar {
@@ -62,7 +95,7 @@
 }
 
 .styled-scroll::-webkit-scrollbar-thumb {
-  background: rgba(129, 182, 76, 0.6);
+  background: rgba(139, 92, 246, 0.5);
   border-radius: 999px;
   border: 2px solid rgba(0, 0, 0, 0.2);
 }
@@ -91,4 +124,11 @@
 
 .review-nav-btn:active:not(:disabled) {
   transform: scale(0.92);
+}
+
+/* ── Donation page responsive grid ── */
+@media (max-width: 768px) {
+  .donation-grid {
+    grid-template-columns: 1fr !important;
+  }
 }

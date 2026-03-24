@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import ChessEngine from './ChessEngine';
+import ChessEngine, { getBestEnginePath } from './ChessEngine';
 
 const unwrapScore = (evalObj) => evalObj?.score || evalObj;
 const unwrapPv = (evalObj) => evalObj?.pv || [];
@@ -41,21 +41,21 @@ export function categorizeMove({
   if (isBook) return 'Book';
 
   // ── Brilliant ──  best (or near-best) move + material sacrifice
-  if (wpLoss <= 1 && isSacrifice && isTopMove) return 'Brilliant';
+  if (wpLoss <= 2 && isSacrifice && isTopMove) return 'Brilliant';
 
   // ── Great ──  only good move in a critical position (big PV1-PV2 gap)
-  if (wpLoss <= 0.5 && isTopMove && pvGapWp >= 8) return 'Great';
+  if (wpLoss <= 1 && isTopMove && pvGapWp >= 8) return 'Great';
 
   // ── Miss ──  had forced mate / massive advantage but threw it away
   if (isMateDrop) return 'Miss';
-  if (isWinningMiss && wpLoss > 5) return 'Miss';
+  if (isWinningMiss && wpLoss > 7) return 'Miss';
 
-  // ── Standard tiers (calibrated for browser engine @ depth 20) ──
-  if (wpLoss <= 0.5) return 'Best';
-  if (wpLoss <= 1.5) return 'Excellent';
-  if (wpLoss <= 3)   return 'Good';
-  if (wpLoss <= 5)   return 'Inaccuracy';
-  if (wpLoss <= 8)   return 'Mistake';
+  // ── Standard tiers (calibrated for browser engine @ depth 18) ──
+  if (wpLoss <= 1)    return 'Best';
+  if (wpLoss <= 2.5)  return 'Excellent';
+  if (wpLoss <= 4)    return 'Good';
+  if (wpLoss <= 7)    return 'Inaccuracy';
+  if (wpLoss <= 11)   return 'Mistake';
 
   return 'Blunder';
 }
@@ -64,12 +64,13 @@ export function categorizeMove({
 // Main entry point – analyse a full PGN
 // =====================================================
 export async function analyzePGN(pgnString, onProgress, settings = {}) {
-  const engine = new ChessEngine(settings.enginePath);
+  const engine = new ChessEngine(settings.enginePath || getBestEnginePath());
   const {
     maxTimeSec = 2,
-    depth = 20,
-    multiPV = 3,
-    threads = 2,
+    depth = 18,
+    multiPV = 2,
+    threads = 'auto',
+    hash = 128,
     useTime = false,
   } = settings;
 
@@ -96,17 +97,18 @@ export async function analyzePGN(pgnString, onProgress, settings = {}) {
   const results = [];
   const moveTimeMs = Math.max(250, Math.floor(maxTimeSec * 1000));
 
-  await engine.configure({ threads, multiPV });
+  await engine.configure({ threads, multiPV, hash });
   if (engine.failed) throw new Error('Engine failed to load');
+  engine.newGame(); // clear hash ONCE at the start, not per-move
 
-  // ── evaluate starting position ──
+  // ── evaluate starting position (shallow — it's the start) ──
   onProgress('Evaluating starting position...');
   let currentEval = await engine.evaluatePosition(
     replayBoard.fen(),
-    useTime
-      ? { movetime: moveTimeMs, includePv: true }
-      : { depth, includePv: true },
+    { depth: 8, includePv: true },
   );
+
+  const BOOK_DEPTH = 8; // book moves (first 6 plies) don't need deep analysis
 
   for (let i = 0; i < history.length; i++) {
     const move = history[i];
@@ -125,12 +127,20 @@ export async function analyzePGN(pgnString, onProgress, settings = {}) {
     const afterMatSelf = afterMat[move.color];
     const afterMatOpp  = afterMat[move.color === 'w' ? 'b' : 'w'];
 
-    onProgress(`Evaluating move ${i + 1}/${history.length}...`);
+    const moveNum = Math.floor(i / 2) + 1;
+    const totalMoves = Math.ceil(history.length / 2);
+    const side = move.color === 'w' ? '.' : '...';
+    onProgress(`Evaluating ${moveNum}${side} ${move.san}  (${moveNum}/${totalMoves})`);
+
+    // Book moves get shallow eval; real moves get full depth
+    const isBook = i < 6;
+    const moveDepth = isBook ? BOOK_DEPTH : depth;
+
     currentEval = await engine.evaluatePosition(
       replayBoard.fen(),
       useTime
         ? { movetime: moveTimeMs, includePv: true }
-        : { depth, includePv: true },
+        : { depth: moveDepth, includePv: true },
     );
 
     // ── scores (always from White's perspective) ──
@@ -158,8 +168,7 @@ export async function analyzePGN(pgnString, onProgress, settings = {}) {
       wpLoss  = Math.max(0, currWp - prevWp);
     }
 
-    // ── book (first 3 full moves = indices 0-5) ──
-    const isBook = i < 6;
+    // ── book (first 3 full moves = indices 0-5) ── (isBook already computed above)
 
     // ── sacrifice detection ──
     const netMaterial = (afterMatSelf - beforeMatSelf) - (afterMatOpp - beforeMatOpp);
@@ -239,6 +248,7 @@ export async function analyzePGN(pgnString, onProgress, settings = {}) {
       category,
       bestLine,
       pvLines,
+      evalSource: 'local',
     });
   }
 

@@ -83,7 +83,7 @@ KEY FILES
 
 src/App.jsx                    - Routes: /, /analysis, /course/:courseId
 src/main.jsx                   - App entry point
-src/components/Home.jsx        - Home page with course grid
+src/components/Dashboard.jsx    - Home page (Figma redesign with glass-morphism cards)
 src/components/ChessTrainer.jsx - Main training interface
 src/components/Analysis.jsx    - Analysis page
 src/components/Sidebar.jsx     - Navigation sidebar
@@ -111,6 +111,100 @@ TECH STACK
 CHANGE LOG
 -----------------------------------------------
 (Add new entries at the top, most recent first)
+
+[2026-03-23] Updated Sidebar navigation icons to use custom SVG assets (NavIcons.jsx, Sidebar.jsx):
+  - Created `src/components/icons/NavIcons.jsx` to wrap `home.svg`, `learn-openings.svg`, `daily-puzzle.svg`, `puzzles.svg`, and `game-analysis.svg` into React components.
+  - Set `fill` and `stroke` attributes to `currentColor` inside the SVGs to support dynamic CSS coloring based on active route state.
+  - Replaced `lucide-react` icons in `Sidebar.jsx` with the new custom `NavIcons`.
+  - The "Home" icon and other active links now successfully highlight with the brand `#dab9ff` color.
+
+[2026-03-23] Updated brand logos and analysis source selection styling (Sidebar.jsx, Dashboard.jsx):
+  - Replaced the inline SVG logo in the Sidebar with the new `chesskon-logo.svg` asset.
+  - Replaced the analysis source icons in the Dashboard with their respective image assets: `chess.com-logo.png`, `lichess logo.png`, and `pgn logo.svg`.
+  - Unified the source button heights (fixed 80px) and padding to resolve layout inconsistencies when selecting different platforms.
+  - Updated the active state styling for the source buttons to use a solid dark purple gradient `linear-gradient(135deg, #5c32a8 0%, #462285 100%)` and a purple border to exactly match user design references.
+  - Files: src/components/Sidebar.jsx, src/components/Dashboard.jsx.
+
+[2026-03-23] Cleaned up course card progress bar section (Dashboard.jsx, Courses.jsx):
+  - Removed "Opening coverage" label and "X lines total" text from all course cards on both Homepage and Courses page.
+  - Files: src/components/Dashboard.jsx, src/components/Courses.jsx.
+
+[2026-03-23] Fixed blank space below chessboards in homepage course cards (Dashboard.jsx):
+  - Changed chessboard container from `alignSelf: 'stretch'` to `alignSelf: 'flex-start'`.
+  - Removed forced `minHeight: 290` from the card wrapper so cards size naturally to content.
+  - File: src/components/Dashboard.jsx.
+
+[2026-03-23] Fixed blank space below chessboards in course cards (Courses.jsx):
+  - Changed chessboard container from `alignSelf: 'stretch'` to `alignSelf: 'flex-start'` so it no longer stretches to the full card height.
+  - The board thumbnail now only occupies its natural 220×220px square, eliminating the empty area that appeared below each board preview.
+  - File: src/components/Courses.jsx.
+
+[2026-03-23] Added background audio to Donation page (Donation.jsx):
+  - Background music (Audio.mp3) plays automatically at 30% volume when the donation page is opened.
+  - A toggle button (Volume2 / VolumeX icon) is displayed in the top-right of the page, allowing users to mute/unmute.
+  - Audio stops and is cleaned up when the user navigates away.
+  - File: src/components/Donation.jsx.
+
+[2026-03-22] Homepage Redesign (Figma → Code):
+  - Complete visual overhaul of Homepage and Sidebar to match Figma design (Chesskon.com).
+  - New design system: CSS variables for colors, gradients, glows, typography, and border-radii.
+  - Fonts: Instrument Sans (headings), Inter (body), Irish Grover (logo).
+  - Color palette: #121314 (bg), #0d0e0f (sidebar), #dab9ff (primary accent), gradient buttons.
+  - Sidebar: ChessKon branding with Irish Grover font, purple active nav states, support card with glow effects and "Be our First Donor" section.
+  - Dashboard: Glass-morphism card design with purple glow effects, overlay borders, and gradient CTAs.
+  - Top row: Analysis card (2 cols), Openings card, Puzzles card in a 4-column responsive grid.
+  - Chess Opening Courses section: 2-column grid with chessboard thumbnails, progress bars, and gradient CTA buttons.
+  - Files: index.css, Sidebar.jsx, Dashboard.jsx.
+
+[2026-03-22] Dashboard Course Cards (Real Data):
+  - Replaced mock "Traxler Attack" cards with real openings: Italian Opening, Queen's Gambit, Caro-Kann Defense, Sicilian Defense.
+  - Course IDs match actual data files (italian, qgd, caro-kann, sicilian) — clicking navigates to /course/:courseId.
+  - Line counts pulled from real data: Italian=22, QGD=20, Caro-Kann=28, Sicilian=38.
+  - Added live Chessboard previews (react-chessboard) with FEN positions for each opening.
+  - Board orientation set per opening: White for Italian/QGD, Black for Caro-Kann/Sicilian.
+  - Files: Dashboard.jsx.
+
+[2026-03-22] Dashboard → Analysis Page Integration:
+  - Analyze card is now fully functional (previously UI-only).
+  - Three source modes: Chess.com, Lichess.org, PGN — input label, placeholder, and button text update dynamically.
+  - Chess.com/Lichess: navigates to /analysis with {platform, username} state → auto-selects tab and auto-fetches recent games via FetchGames component.
+  - PGN: navigates to /analysis with {platform: 'pgn', pgnData} state → auto-selects PGN tab and triggers analysis.
+  - PGN newline restoration: single-line input strips newlines, so `] [` → `]\n[` and `] 1.` → `]\n\n1.` are restored before parsing.
+  - React StrictMode fix: state initialization from navigation state (not useEffect) prevents double-fire issues.
+  - FetchGames: added initialUsername prop with auto-fetch on mount via useEffect guard.
+  - Files: Dashboard.jsx, Analysis.jsx, FetchGames.jsx.
+
+[2026-03-20] Deployment Cleanup & Code Splitting:
+  - Deleted 6 unused Stockfish builds (SF16, SF17.1, SF-NNUE-16) saving ~15MB from deployment.
+  - Implemented React.lazy code splitting for Analysis, PuzzlePage, and ChessTrainer pages.
+  - Initial JS bundle reduced from 1,340KB (293KB gzip) to 206KB (66KB gzip).
+  - Analysis page loads as a separate 359KB chunk on demand.
+  - Added themed loading spinner for lazy-loaded pages.
+  - Files: App.jsx, public/ (6 files deleted).
+
+[2026-03-20] Hybrid Evaluation Architecture (Lichess API Integration):
+  - New file: src/utils/DatabaseAPI.js — Cloud Eval, Opening Explorer, Syzygy Tablebase API clients.
+  - API calls used ONLY during manual move review (1s debounce), never during batch analysis.
+  - Syzygy tablebase for ≤7 piece endgames (counts ALL pieces including Kings/Pawns).
+  - Opening Explorer shows raw win/draw/loss percentages (no fake CP scores).
+  - Cloud Eval provides depth-70 server-side evals for middlegame positions.
+  - Source indicators in review panel: ☁️ Cloud, 📖 Book, ♟ TB, 💻 Local.
+  - Opening stats bar with top moves and win percentages.
+  - Files: DatabaseAPI.js (new), AnalysisLogic.js, Analysis.jsx.
+
+[2026-03-20] Stockfish Analysis Speed Optimizations:
+  - Enabled multithreading: switched from stockfish-18-lite-single.js to stockfish-18-lite.js.
+  - Added Cross-Origin Isolation headers (COEP: credentialless, COOP: same-origin) in vite.config.js.
+  - Created public/_headers for production deployment.
+  - Smart engine selection: auto-detects SharedArrayBuffer support, falls back to single-threaded.
+  - Mobile safety: threads capped at 2, hash at 32MB on mobile devices.
+  - Hash table: 128MB on desktop (previously unconfigured).
+  - Removed ucinewgame from per-position eval (was clearing hash on every move).
+  - Book moves (first 6 plies) use depth 8 instead of full depth.
+  - Default depth: 20 → 18, MultiPV: 3 → 2.
+  - Move classification thresholds widened for depth 18 calibration.
+  - Progress text shows actual move numbers instead of half-move (ply) counts.
+  - Files: vite.config.js, ChessEngine.js, AnalysisLogic.js, Analysis.jsx, public/_headers (new).
 
 [2026-03-18] Added piece theme selector:
   - 6 themes from Lichess: Maestro (default), Cburnett, Merida, Pixel, Shahi Ivory, Staunty.
@@ -293,3 +387,7 @@ CHANGE LOG
 
 [2026-03-17] Added search bar and White/Black color filters to the homepage to easily browse available courses.
 [2026-03-17] Added King's Indian Defense to the opening library with 35 highly complex variations.
+C o u r s e   P a g e   U I   O v e r h a u l   c o m p l e t e d :   u p d a t e d   r i g h t   s i d e b a r   s t y l i n g ,   i m p r o v e d   v a r i a t i o n   s e l e c t   d r o p d o w n   h e i g h t ,   i m p l e m e n t e d   a u t o - m o v e   h i n t   d o u b l e   c l i c k ,   a n d   a d d e d   v a r i a t i o n   c e l e b r a t i o n   m o d a l .   S t r i p p e d   d a s h b o a r d   U I   f r o m   P u z z l e P a g e   t o   r o u t e   d i r e c t l y   t o   D a i l y   P u z z l e s .  
+ F i n a l   U I   P o l i s h :   R e m o v e d   o b s o l e t e   ' B a c k   t o   P u z z l e   M e n u '   b u t t o n   i n   P u z z l e P a g e .   R e o r d e r e d   G a m e   A n a l y s i s   t o   b e   t h e   3 r d   i t e m   i n   t h e   g l o b a l   N a v i g a t i o n   S i d e b a r .  
+ D a s h b o a r d   S e t t i n g s   &   S e a r c h :   B u i l t   a   f u n c t i o n a l   S e t t i n g s   M o d a l   i n   D a s h b o a r d . j s x   f o r   e a s y   s w i t c h i n g   o f   B o a r d   a n d   P i e c e   T h e m e s .   E n a b l e d   i n t e r a c t i v e   S e a r c h   b a r   w i t h   a   d r o p d o w n   m e n u   d i s p l a y i n g   m a t c h i n g   c o u r s e s   a n d   s h o r t c u t s   t o   d a i l y / c l a s s i c   p u z z l e   c h a l l e n g e s .  
+ 

@@ -1,7 +1,48 @@
+// ── Feature detection ──
+function supportsSharedArrayBuffer() {
+  try {
+    return typeof SharedArrayBuffer !== 'undefined'
+      && typeof crossOriginIsolated !== 'undefined'
+      && crossOriginIsolated;
+  } catch {
+    return false;
+  }
+}
+
+function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+function getOptimalThreads(maxCap = 4) {
+  if (!supportsSharedArrayBuffer()) return 1;
+  const cores = navigator?.hardwareConcurrency || 1;
+  const cap = isMobileDevice() ? 2 : maxCap;
+  return Math.max(1, Math.min(cap, cores));
+}
+
+function getOptimalHash() {
+  // Mobile: 32MB, Desktop: 128MB
+  if (isMobileDevice()) return 32;
+  return 128;
+}
+
+function getBestEnginePath() {
+  if (supportsSharedArrayBuffer()) {
+    return '/stockfish-18-lite.js'; // multithreaded + SIMD
+  }
+  return '/stockfish-18-lite-single.js'; // single-threaded fallback
+}
+
+export { supportsSharedArrayBuffer, isMobileDevice, getOptimalThreads, getOptimalHash, getBestEnginePath };
+
 export default class ChessEngine {
-  constructor(enginePath = '/stockfish-18-lite-single.js') {
-    this.enginePath = enginePath;
-    this.worker = new Worker(enginePath);
+  constructor(enginePath) {
+    // Auto-detect best engine if no explicit path given, or if the default single path is passed
+    this.enginePath = enginePath || getBestEnginePath();
+    this.isMultiThreaded = this.enginePath.includes('stockfish-18-lite.js')
+      && !this.enginePath.includes('single');
+    this.worker = new Worker(this.enginePath);
     this.queue = Promise.resolve();
     this.engineName = 'Stockfish';
     this.failed = false;
@@ -40,14 +81,33 @@ export default class ChessEngine {
     this.worker.postMessage('uci');
   }
 
-  async configure({ threads = 2, multiPV = 1 } = {}) {
+  async configure({ threads, multiPV = 1, hash } = {}) {
     await this.readyPromise;
     if (this.failed) return;
-    const safeThreads = Math.max(1, Math.min(8, Number(threads) || 1));
+
+    // Resolve thread count: 'auto' or undefined → auto-detect
+    let resolvedThreads;
+    if (threads === 'auto' || threads == null) {
+      resolvedThreads = this.isMultiThreaded ? getOptimalThreads() : 1;
+    } else {
+      resolvedThreads = this.isMultiThreaded
+        ? Math.max(1, Math.min(8, Number(threads) || 1))
+        : 1; // Single-threaded build can only use 1
+    }
+
     const safeMultiPV = Math.max(1, Math.min(4, Number(multiPV) || 1));
+    const safeHash = Number(hash) || getOptimalHash();
+
     this.worker.postMessage('setoption name UCI_AnalyseMode value true');
-    this.worker.postMessage(`setoption name Threads value ${safeThreads}`);
+    this.worker.postMessage(`setoption name Threads value ${resolvedThreads}`);
     this.worker.postMessage(`setoption name MultiPV value ${safeMultiPV}`);
+    this.worker.postMessage(`setoption name Hash value ${safeHash}`);
+    this.worker.postMessage('isready');
+  }
+
+  /** Call once at the start of a new game analysis — NOT per move */
+  newGame() {
+    this.worker.postMessage('ucinewgame');
     this.worker.postMessage('isready');
   }
 
@@ -147,13 +207,18 @@ export default class ChessEngine {
         }
       };
 
+      // Timeout scales with depth: ~500ms per depth level, capped at 8s
+      const timeoutMs = movetime ? movetime + 1000 : Math.min(8000, Math.max(2000, depth * 400));
       const timeoutId = setTimeout(() => {
-        cleanup(listener, timeoutId);
-        resolve(finalize());
-      }, 6000);
+        this.worker.postMessage('stop');
+        // Give engine 500ms to respond with bestmove after stop
+        setTimeout(() => {
+          cleanup(listener, timeoutId);
+          resolve(finalize());
+        }, 500);
+      }, timeoutMs);
 
       this.worker.addEventListener('message', listener);
-      this.worker.postMessage('ucinewgame');
       this.worker.postMessage(`position fen ${fen}`);
       if (movetime) {
         this.worker.postMessage(`go movetime ${movetime}`);

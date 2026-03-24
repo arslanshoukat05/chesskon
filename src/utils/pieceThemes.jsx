@@ -83,7 +83,7 @@ export const BOARD_THEMES = [
   },
 ];
 
-export const DEFAULT_BOARD_THEME = 'green';
+export const DEFAULT_BOARD_THEME = 'emerald';
 
 const BOARD_STORAGE_KEY = 'chess-trainer-board-theme';
 
@@ -102,6 +102,6 @@ export const saveBoardTheme = (themeId) => {
 };
 
 export const getBoardColors = (themeId) => {
-  const theme = BOARD_THEMES.find(t => t.id === themeId) || BOARD_THEMES[1];
+  const theme = BOARD_THEMES.find(t => t.id === themeId) || BOARD_THEMES[2];
   return { light: theme.light, dark: theme.dark };
 };

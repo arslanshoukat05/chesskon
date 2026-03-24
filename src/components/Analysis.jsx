@@ -1,12 +1,16 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { Play, Pause, SkipBack, SkipForward, ChevronLeft, ChevronRight, RefreshCw, Upload, Activity, Settings, ArrowLeft, RotateCcw, ArrowRight, Crown, BookOpen, Heart, Trophy, ChevronDown, Globe, RotateCw, FileText, Puzzle } from 'lucide-react';
+import { ChesscomIcon, LichessIcon } from './icons/BrandIcons';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { analyzePGN, cpToWinProb } from '../utils/AnalysisLogic';
+import { supportsSharedArrayBuffer } from '../utils/ChessEngine';
+import { fetchHybridEval } from '../utils/DatabaseAPI';
 import FetchGames from './FetchGames';
 import analysisLogo from '../assets/analysis.svg';
+import Sidebar from './Sidebar';
 import { PIECE_THEMES, getSavedTheme, saveTheme, buildCustomPieces, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 
 const OPENINGS_LIST = [
@@ -45,8 +49,8 @@ const CATEGORY_UI = {
   brilliant: { label: 'Brilliant', color: 'text-teal-300', bg: 'bg-[#1b9e94]', hex: '#1b9e94', icon: '!!', message: 'A brilliant sacrifice!' },
   great: { label: 'Great', color: 'text-sky-300', bg: 'bg-[#5b8baf]', hex: '#5b8baf', icon: '!', message: 'The only strong move in the position.' },
   book: { label: 'Book', color: 'text-amber-300', bg: 'bg-[#b6845a]', hex: '#b6845a', icon: 'BK', message: 'This is a well-known book move.' },
-  best: { label: 'Best', color: 'text-lime-300', bg: 'bg-[#7ba646]', hex: '#7ba646', icon: '★', message: 'You found the best move.' },
-  excellent: { label: 'Excellent', color: 'text-lime-200', bg: 'bg-[#7ba646]', hex: '#7ba646', icon: '+', message: 'An excellent move, very close to the best.' },
+  best: { label: 'Best', color: 'text-lime-300', bg: 'bg-[#8B5CF6]', hex: '#8B5CF6', icon: '★', message: 'You found the best move.' },
+  excellent: { label: 'Excellent', color: 'text-lime-200', bg: 'bg-[#8B5CF6]', hex: '#8B5CF6', icon: '+', message: 'An excellent move, very close to the best.' },
   good: { label: 'Good', color: 'text-lime-100', bg: 'bg-[#72924f]', hex: '#72924f', icon: '=', message: 'A solid, good move.' },
   inaccuracy: { label: 'Inaccuracy', color: 'text-yellow-400', bg: 'bg-[#f4ba3e]', hex: '#f4ba3e', icon: '?!', message: 'Not the best. A small inaccuracy.' },
   mistake: { label: 'Mistake', color: 'text-orange-400', bg: 'bg-[#df7d48]', hex: '#df7d48', icon: '?', message: 'A mistake that gives your opponent an edge.' },
@@ -60,7 +64,8 @@ const CATEGORY_ORDER = [
 ];
 
 const ENGINE_OPTIONS = [
-  { id: 'stockfish-18-lite', label: 'Stockfish 18 Lite', path: '/stockfish-18-lite-single.js' }
+  { id: 'stockfish-18-lite-mt', label: 'Stockfish 18 (Multi-Thread)', path: '/stockfish-18-lite.js' },
+  { id: 'stockfish-18-lite', label: 'Stockfish 18 Lite (Single)', path: '/stockfish-18-lite-single.js' },
 ];
 
 /* ── Badge component ── */
@@ -99,6 +104,7 @@ const OverlayBadge = ({ cat, sizePx }) => {
    Main Analysis Component
    ══════════════════════════════════════════════ */
 const Analysis = () => {
+  const location = useLocation();
   const [pgnInput, setPgnInput] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [progressText, setProgressText] = useState('');
@@ -108,17 +114,27 @@ const Analysis = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [reviewPhase, setReviewPhase] = useState('summary'); // 'summary' | 'review'
   const [analysisSettings, setAnalysisSettings] = useState({
-    engineId: 'stockfish-18-lite',
+    engineId: supportsSharedArrayBuffer() ? 'stockfish-18-lite-mt' : 'stockfish-18-lite',
     maxTimeSec: 2,
-    multiPV: 3,
-    threads: 2,
+    multiPV: 2,
+    threads: 'auto',
+    hash: 128,
     useTime: false,
-    depth: 20
+    depth: 18
   });
   const [boardSize, setBoardSize] = useState(520);
-  const [inputTab, setInputTab] = useState('chess.com'); // 'chess.com' | 'lichess' | 'pgn'
+  // Read navigation state from Dashboard for initial values
+  const navState = location.state;
+  const [inputTab, setInputTab] = useState(() => {
+    if (navState?.platform) return navState.platform;
+    return 'chess.com';
+  });
   const [boardOrientation, setBoardOrientation] = useState('white');
   const [playerNames, setPlayerNames] = useState({ white: 'White', black: 'Black' });
+  const [initialUsername, setInitialUsername] = useState(() => {
+    if (navState?.username) return navState.username;
+    return '';
+  });
   const [pieceTheme, setPieceTheme] = useState(getSavedTheme);
 
   const customPieces = useMemo(() => buildCustomPieces(pieceTheme), [pieceTheme]);
@@ -138,6 +154,35 @@ const Analysis = () => {
   const moveListRef = useRef(null);
   const boardWrapRef = useRef(null);
   const boardSizeRef = useRef(0);
+  const hybridDebounceRef = useRef(null);
+
+  /* ── Handle PGN auto-analyze from Dashboard navigation ── */
+  const hasHandledNavState = useRef(false);
+  useEffect(() => {
+    if (hasHandledNavState.current) return;
+    if (!navState) return;
+    hasHandledNavState.current = true;
+
+    if (navState.platform === 'pgn' && navState.pgnData) {
+      // Restore newlines that get stripped by single-line input fields
+      const restored = navState.pgnData
+        .replace(/\]\s*\[/g, ']\n[')       // newline between headers
+        .replace(/\]\s*(\d+\.)/g, ']\n\n$1'); // newline before move text
+      setPgnInput(restored);
+      // Auto-analyze after a tick so state is settled
+      setTimeout(() => {
+        handleAnalyze(restored);
+      }, 200);
+    }
+
+    // Clear the navigation state so refreshing doesn't re-trigger
+    window.history.replaceState({}, document.title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ── Hybrid eval cache (FEN → API result) ── */
+  const [hybridCache, setHybridCache] = useState({});
+  const [hybridLoading, setHybridLoading] = useState(false);
 
   /* ── Extract player names from PGN headers ── */
   const extractPlayerNames = (pgn) => {
@@ -194,9 +239,9 @@ const Analysis = () => {
     const updateSize = () => {
       const vh = window.innerHeight;
       const vw = window.innerWidth;
-      // Side panel ~400px + left sidebar ~160px on desktop
+      // Side panel ~400px + left sidebar ~300px on desktop (lg: 1024px)
       const sidePanelW = vw >= 768 ? 400 : 0;
-      const leftSidebarW = vw >= 768 ? 160 : 0;
+      const leftSidebarW = vw >= 1024 ? 300 : 0;
       const availableW = vw - sidePanelW - leftSidebarW - 60; // 60px for eval bar + padding
       const availableH = vh - 56; // 56px for player bars
       const nextSize = Math.max(300, Math.floor(Math.min(availableW, availableH) * 0.95)); // 5% smaller
@@ -250,6 +295,35 @@ const Analysis = () => {
     if (!reportData || currentMoveIndex === -1) return null;
     return reportData.history[currentMoveIndex];
   }, [reportData, currentMoveIndex]);
+
+  /* ── On-demand hybrid eval (1s debounce, review mode only) ── */
+  useEffect(() => {
+    if (!reportData || reviewPhase !== 'review' || currentMoveIndex < 0) return;
+    const fen = reportData.history[currentMoveIndex]?.fen;
+    if (!fen || hybridCache[fen]) return;
+
+    if (hybridDebounceRef.current) clearTimeout(hybridDebounceRef.current);
+    setHybridLoading(true);
+    hybridDebounceRef.current = setTimeout(async () => {
+      try {
+        const result = await fetchHybridEval(fen);
+        if (result) {
+          setHybridCache(prev => ({ ...prev, [fen]: result }));
+        }
+      } catch { /* ignore */ }
+      setHybridLoading(false);
+    }, 1000);
+
+    return () => {
+      if (hybridDebounceRef.current) clearTimeout(hybridDebounceRef.current);
+    };
+  }, [currentMoveIndex, reportData, reviewPhase]);
+
+  /* ── Get hybrid data for current position ── */
+  const hybridData = useMemo(() => {
+    if (!activeMove) return null;
+    return hybridCache[activeMove.fen] || null;
+  }, [activeMove, hybridCache]);
 
   /* ── Best move SAN conversion ── */
   const bestMoveSan = useMemo(() => {
@@ -329,6 +403,60 @@ const Analysis = () => {
     if (score.type === 'mate') return `M${Math.abs(score.value)}`;
     const numeric = score.value / 100;
     return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}`;
+  };
+
+  /* ── Source indicator ── */
+  const SourceBadge = ({ source, loading }) => {
+    if (loading) return <span className="text-[9px] bg-white/10 px-1.5 py-0.5 rounded text-neutral-400 animate-pulse">⏳</span>;
+    if (!source) return null;
+    const badges = {
+      cloud: { icon: '☁️', label: 'Cloud', bg: 'bg-sky-500/20', text: 'text-sky-300' },
+      book: { icon: '📖', label: 'Book', bg: 'bg-amber-500/20', text: 'text-amber-300' },
+      tablebase: { icon: '♟', label: 'TB', bg: 'bg-purple-500/20', text: 'text-purple-300' },
+      local: { icon: '💻', label: 'Local', bg: 'bg-neutral-500/20', text: 'text-neutral-400' },
+    };
+    const b = badges[source] || badges.local;
+    return (
+      <span className={`text-[9px] ${b.bg} ${b.text} px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-0.5`}>
+        <span>{b.icon}</span> {b.label}
+      </span>
+    );
+  };
+
+  /* ── Opening Explorer win bar ── */
+  const ExplorerBar = ({ data }) => {
+    if (!data || data.source !== 'book') return null;
+    return (
+      <div className="mt-1.5 px-3 py-2 bg-[#1a1b1f] rounded-lg border border-white/5">
+        <div className="flex items-center justify-between text-[10px] text-neutral-400 mb-1">
+          <span>📖 Opening Stats ({data.totalGames.toLocaleString()} games)</span>
+        </div>
+        <div className="flex h-4 rounded overflow-hidden text-[9px] font-bold">
+          <div className="bg-slate-200 text-black flex items-center justify-center" style={{ width: `${data.whitePercent}%` }}>
+            {data.whitePercent > 8 && `${data.whitePercent}%`}
+          </div>
+          <div className="bg-neutral-500 text-white flex items-center justify-center" style={{ width: `${data.drawPercent}%` }}>
+            {data.drawPercent > 8 && `${data.drawPercent}%`}
+          </div>
+          <div className="bg-neutral-800 text-neutral-300 flex items-center justify-center" style={{ width: `${data.blackPercent}%` }}>
+            {data.blackPercent > 8 && `${data.blackPercent}%`}
+          </div>
+        </div>
+        {data.topMoves?.length > 0 && (
+          <div className="mt-1.5 space-y-0.5">
+            {data.topMoves.slice(0, 3).map((m, i) => (
+              <div key={i} className="flex items-center gap-2 text-[10px] text-neutral-400">
+                <span className="text-white font-semibold w-10">{m.san}</span>
+                <span className="text-green-400">{m.total ? Math.round(m.white / m.total * 100) : 0}%</span>
+                <span className="text-neutral-500">{m.total ? Math.round(m.draws / m.total * 100) : 0}%</span>
+                <span className="text-red-400">{m.total ? Math.round(m.black / m.total * 100) : 0}%</span>
+                <span className="text-neutral-600 ml-auto">{m.total?.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
   };
 
   /* ── Settings ── */
@@ -429,7 +557,7 @@ const Analysis = () => {
     if (!ui) return null;
 
     const isNegative = ['blunder', 'mistake', 'miss', 'inaccuracy'].includes(catKey);
-    const bannerBg = isNegative ? ui.hex : '#7ba646';
+    const bannerBg = isNegative ? ui.hex : '#8B5CF6';
 
     return {
       catKey,
@@ -509,64 +637,7 @@ const Analysis = () => {
   return (
     <div className="analysis-root flex flex-col md:flex-row h-screen text-white overflow-hidden">
       {/* ── LEFT SIDEBAR ── */}
-      <div className="hidden md:flex flex-col w-40 bg-[#111215] border-r border-white/5 py-3 px-2 gap-1 shrink-0 z-30">
-        {/* Logo → Home */}
-        <Link to="/" className="flex items-center gap-2 px-2 py-2 rounded-xl bg-[#7ba646] hover:bg-[#6b943d] transition-colors mb-2 shadow-lg">
-          <Crown className="w-5 h-5 text-white shrink-0" />
-          <span className="text-[13px] font-bold text-white truncate">Chess Trainer</span>
-        </Link>
-
-        {/* Openings dropdown */}
-        <div className="relative group">
-          <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-neutral-400 hover:text-white">
-            <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="text-[12px] font-semibold truncate">Openings</span>
-            <ChevronDown className="w-3 h-3 ml-auto opacity-50" />
-          </button>
-          {/* Flyout Wrapper (padding bridges the gap) */}
-          <div className="absolute left-full top-0 pl-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-            <div className="w-52 max-h-[70vh] flex flex-col bg-[#1f2024] border border-white/10 rounded-xl shadow-2xl overflow-hidden">
-              <div className="px-3 py-2 text-[10px] uppercase tracking-wider text-neutral-500 font-bold shrink-0 bg-[#1f2024] border-b border-white/5 z-10">
-                Openings
-              </div>
-              <div className="overflow-y-auto styled-scroll py-1">
-                {OPENINGS_LIST.map(o => (
-                  <Link
-                    key={o.id}
-                    to={`/course/${o.id}`}
-                    className="block px-3 py-1.5 text-[12px] text-neutral-300 hover:text-white hover:bg-white/5 transition-colors truncate"
-                  >
-                    {o.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Link to="/analysis" className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-[#4a90e2]/20 hover:bg-[#4a90e2]/30 transition-colors text-[#6ab0ff] hover:text-white mt-1">
-          <Activity className="w-4 h-4 shrink-0" />
-          <span className="text-[12px] font-semibold truncate">Analysis</span>
-        </Link>
-        <Link to="/puzzles" className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-neutral-400 hover:text-white mt-1">
-          <Puzzle className="w-4 h-4 shrink-0" />
-          <span className="text-[12px] font-semibold truncate">Puzzles</span>
-        </Link>
-
-        <div className="flex-1" />
-
-        {/* Support Us */}
-        <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-pink-500/20 transition-colors text-neutral-400 hover:text-pink-400 group">
-          <Heart className="w-4 h-4 shrink-0 group-hover:fill-pink-400" />
-          <span className="text-[12px] font-semibold truncate">Support Us</span>
-        </button>
-
-        {/* Top Donors */}
-        <button className="w-full flex items-center gap-2 px-2 py-2 rounded-xl bg-white/5 hover:bg-amber-500/20 transition-colors text-neutral-400 hover:text-amber-400">
-          <Trophy className="w-4 h-4 shrink-0" />
-          <span className="text-[12px] font-semibold truncate">Top Donors</span>
-        </button>
-      </div>
+      <Sidebar />
 
       {/* ── BOARD AREA ── */}
       <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center p-0 md:p-2 gap-0">
@@ -682,17 +753,17 @@ const Analysis = () => {
                 onClick={() => setInputTab('chess.com')}
                 className={`flex flex-col items-center gap-2 py-3 px-2 rounded-xl border-2 transition-all ${
                   inputTab === 'chess.com'
-                    ? 'border-[#d4a843] bg-[#d4a843]/10 shadow-lg shadow-[#d4a843]/10'
-                    : 'border-white/10 bg-[#1f2124] hover:bg-[#282a2f] hover:border-white/20'
+                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/10 shadow-lg shadow-[#8B5CF6]/10'
+                    : 'border-white/[0.06] bg-[#1E1E22] hover:bg-[#282a2f] hover:border-white/10'
                 }`}
               >
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg ${
-                  inputTab === 'chess.com' ? 'bg-[#7a9a3e] text-white' : 'bg-white/5 text-neutral-400'
+                  inputTab === 'chess.com' ? 'bg-[#8B5CF6] text-white' : 'bg-white/5 text-neutral-400'
                 }`}>
-                  <Crown className="w-5 h-5" />
+                  <ChesscomIcon className="w-5 h-5" />
                 </div>
                 <span className={`text-[11px] font-bold ${
-                  inputTab === 'chess.com' ? 'text-[#d4a843]' : 'text-neutral-400'
+                  inputTab === 'chess.com' ? 'text-[#8B5CF6]' : 'text-neutral-400'
                 }`}>Chess.com</span>
               </button>
 
@@ -701,17 +772,17 @@ const Analysis = () => {
                 onClick={() => setInputTab('lichess')}
                 className={`flex flex-col items-center gap-2 py-3 px-2 rounded-xl border-2 transition-all ${
                   inputTab === 'lichess'
-                    ? 'border-[#d4a843] bg-[#d4a843]/10 shadow-lg shadow-[#d4a843]/10'
-                    : 'border-white/10 bg-[#1f2124] hover:bg-[#282a2f] hover:border-white/20'
+                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/10 shadow-lg shadow-[#8B5CF6]/10'
+                    : 'border-white/[0.06] bg-[#1E1E22] hover:bg-[#282a2f] hover:border-white/10'
                 }`}
               >
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg ${
                   inputTab === 'lichess' ? 'bg-white text-black' : 'bg-white/5 text-neutral-400'
                 }`}>
-                  <Globe className="w-5 h-5" />
+                  <LichessIcon className="w-5 h-5" />
                 </div>
                 <span className={`text-[11px] font-bold ${
-                  inputTab === 'lichess' ? 'text-[#d4a843]' : 'text-neutral-400'
+                  inputTab === 'lichess' ? 'text-[#8B5CF6]' : 'text-neutral-400'
                 }`}>Lichess.org</span>
               </button>
 
@@ -720,17 +791,17 @@ const Analysis = () => {
                 onClick={() => setInputTab('pgn')}
                 className={`flex flex-col items-center gap-2 py-3 px-2 rounded-xl border-2 transition-all ${
                   inputTab === 'pgn'
-                    ? 'border-[#d4a843] bg-[#d4a843]/10 shadow-lg shadow-[#d4a843]/10'
-                    : 'border-white/10 bg-[#1f2124] hover:bg-[#282a2f] hover:border-white/20'
+                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/10 shadow-lg shadow-[#8B5CF6]/10'
+                    : 'border-white/[0.06] bg-[#1E1E22] hover:bg-[#282a2f] hover:border-white/10'
                 }`}
               >
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg ${
-                  inputTab === 'pgn' ? 'bg-[#7ba646] text-white' : 'bg-white/5 text-neutral-400'
+                  inputTab === 'pgn' ? 'bg-[#06B6D4] text-white' : 'bg-white/5 text-neutral-400'
                 }`}>
                   <FileText className="w-5 h-5" />
                 </div>
                 <span className={`text-[11px] font-bold ${
-                  inputTab === 'pgn' ? 'text-[#d4a843]' : 'text-neutral-400'
+                  inputTab === 'pgn' ? 'text-[#8B5CF6]' : 'text-neutral-400'
                 }`}>PGN</span>
               </button>
             </div>
@@ -744,7 +815,7 @@ const Analysis = () => {
                     value={pgnInput}
                     onChange={e => setPgnInput(e.target.value)}
                     placeholder={"[Event \"Casual Game\"]\n[White \"Player1\"]\n[Black \"Player2\"]\n\n1. e4 e5 2. Nf3 ..."}
-                    className="w-full h-36 bg-[#0f1012] border border-white/5 rounded-lg p-3 text-sm text-neutral-300 placeholder-neutral-600 focus:outline-none focus:border-[#81b64c]/60 resize-none font-mono"
+                    className="w-full h-36 bg-[#0f1012] border border-white/5 rounded-lg p-3 text-sm text-neutral-300 placeholder-neutral-600 focus:outline-none focus:border-[#8B5CF6]/60 resize-none font-mono"
                   />
                   <button className="w-full mt-2 py-2 bg-[#26282d] hover:bg-[#2e3137] text-sm font-semibold rounded-lg border border-white/5 flex items-center justify-center gap-2 transition-colors">
                     <Upload className="w-4 h-4" /> Upload PGN File
@@ -753,13 +824,13 @@ const Analysis = () => {
                 <button
                   onClick={() => handleAnalyze()}
                   disabled={!pgnInput.trim() || isAnalyzing}
-                  className="w-full py-3.5 bg-[#d4a843] hover:bg-[#c9992e] disabled:opacity-50 text-[#1a1a1a] font-bold rounded-xl transition-colors shadow-lg flex justify-center items-center gap-2 text-[15px]"
+                  className="w-full py-3.5 bg-[#8B5CF6] hover:bg-[#7C3AED] disabled:opacity-50 text-white font-bold rounded-xl transition-colors shadow-lg flex justify-center items-center gap-2 text-[15px]"
                 >
                   <Activity className="w-5 h-5" /> Analyze Game
                 </button>
               </>
             ) : (
-              <FetchGames platform={inputTab} onSelectGame={handleAnalyzeGame} />
+              <FetchGames platform={inputTab} onSelectGame={handleAnalyzeGame} initialUsername={initialUsername} />
             )}
           </div>
         )}
@@ -767,13 +838,13 @@ const Analysis = () => {
         {/* ── Analyzing spinner ── */}
         {isAnalyzing && (
           <div className="p-8 flex flex-col items-center justify-center h-full gap-5">
-            <RefreshCw className="w-10 h-10 text-[#7ba646] animate-spin" />
+            <RefreshCw className="w-10 h-10 text-[#8B5CF6] animate-spin" />
             <div className="text-center">
               <p className="font-bold text-xl mb-2">Analyzing Game...</p>
               <p className="text-sm text-neutral-400 font-mono tracking-wide">{progressText}</p>
             </div>
             <div className="w-48 h-2 bg-neutral-800 rounded-full overflow-hidden mt-4">
-              <div className="h-full bg-[#7ba646] rounded-full w-1/2 animate-[pulse_1s_ease-in-out_infinite]" />
+              <div className="h-full bg-[#8B5CF6] rounded-full w-1/2 animate-[pulse_1s_ease-in-out_infinite]" />
             </div>
           </div>
         )}
@@ -803,7 +874,7 @@ const Analysis = () => {
                     <XAxis dataKey="san" hide />
                     <YAxis domain={[-10, 10]} hide />
                     <ReferenceLine y={0} stroke="#555" strokeDasharray="3 3" />
-                    <Area type="monotone" dataKey="val" stroke="#fff" fill="#81b64c" fillOpacity={0.15} strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="val" stroke="#fff" fill="#8B5CF6" fillOpacity={0.15} strokeWidth={1.5} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -826,7 +897,7 @@ const Analysis = () => {
 
                 {/* Black */}
                 <div className="flex flex-col items-center gap-2">
-                  <div className="w-12 h-12 rounded bg-[#333] border-2 border-[#81b64c] flex items-center justify-center">
+                  <div className="w-12 h-12 rounded bg-[#333] border-2 border-[#8B5CF6] flex items-center justify-center">
                     <span className="text-white font-bold text-lg">♚</span>
                   </div>
                   <span className="font-semibold text-[12px] text-neutral-300 max-w-[90px] truncate text-center">{playerNames.black}</span>
@@ -862,7 +933,7 @@ const Analysis = () => {
             <div className="p-4 shrink-0 border-t border-[#333]">
               <button
                 onClick={startReview}
-                className="review-start-btn w-full py-3.5 bg-[#7ba646] hover:bg-[#6b943d] text-white font-bold rounded-xl transition-all shadow-lg flex justify-center items-center gap-2 text-[15px] hover:scale-[1.01] active:scale-[0.99]"
+                className="review-start-btn w-full py-3.5 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-bold rounded-xl transition-all shadow-lg flex justify-center items-center gap-2 text-[15px] hover:scale-[1.01] active:scale-[0.99]"
               >
                 Start Review
               </button>
@@ -880,10 +951,13 @@ const Analysis = () => {
                 <button onClick={backToSummary} className="p-1.5 hover:bg-white/10 rounded-lg text-neutral-400 hover:text-white transition-colors">
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <Activity className="w-4 h-4 text-[#81b64c]" />
+                <Activity className="w-4 h-4 text-[#8B5CF6]" />
                 <span className="font-bold text-[14px]">Game Review</span>
-                <span className="ml-auto text-[10px] text-neutral-500 font-mono">
-                  Move {currentMoveIndex + 1}/{reportData.history.length}
+                <span className="ml-auto flex items-center gap-1.5">
+                  <SourceBadge source={hybridData?.source} loading={hybridLoading && !hybridData} />
+                  <span className="text-[10px] text-neutral-500 font-mono">
+                    Move {currentMoveIndex + 1}/{reportData.history.length}
+                  </span>
                 </span>
               </div>
 
@@ -924,11 +998,14 @@ const Analysis = () => {
                     <button
                       onClick={goToNext}
                       disabled={currentMoveIndex >= reportData.history.length - 1}
-                      className="flex-1 py-2 rounded-lg bg-[#7ba646] hover:bg-[#6b943d] text-[13px] font-semibold text-white flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                      className="flex-1 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-[13px] font-semibold text-white flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                     >
                       Next <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
+
+                  {/* Opening Explorer stats (if available) */}
+                  <ExplorerBar data={hybridData} />
                 </div>
               )}
 
@@ -947,8 +1024,8 @@ const Analysis = () => {
                     <Area
                       type="monotone"
                       dataKey="val"
-                      stroke="#81b64c"
-                      fill="#81b64c"
+                      stroke="#8B5CF6"
+                      fill="#8B5CF6"
                       fillOpacity={0.7}
                       strokeWidth={1.5}
                       dot={<CustomDot />}
@@ -967,7 +1044,7 @@ const Analysis = () => {
                   <button onClick={goToPrev} disabled={currentMoveIndex <= -1} className="review-nav-btn p-2 hover:bg-white/10 rounded-lg text-neutral-400 hover:text-white transition-colors disabled:opacity-30" title="Previous">
                     <ChevronLeft className="w-6 h-6" />
                   </button>
-                  <button onClick={togglePlay} className="p-2.5 bg-[#81b64c] hover:bg-[#7ba646] rounded-full text-white transition-colors shadow-lg" title={isPlaying ? 'Pause' : 'Play'}>
+                  <button onClick={togglePlay} className="p-2.5 bg-[#8B5CF6] hover:bg-[#8B5CF6] rounded-full text-white transition-colors shadow-lg" title={isPlaying ? 'Pause' : 'Play'}>
                     {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
                   </button>
                   <button onClick={goToNext} disabled={reportData && currentMoveIndex === reportData.history.length - 1} className="review-nav-btn p-2 hover:bg-white/10 rounded-lg text-neutral-400 hover:text-white transition-colors disabled:opacity-30" title="Next">
@@ -1089,7 +1166,7 @@ const Analysis = () => {
                       onClick={() => handlePieceThemeChange(theme.id)}
                       className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 transition-all ${
                         pieceTheme === theme.id
-                          ? 'border-[#d4a843] bg-[#d4a843]/10'
+                          ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
                           : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                       }`}
                     >
@@ -1100,7 +1177,7 @@ const Analysis = () => {
                         loading="lazy"
                       />
                       <span className={`text-[10px] font-bold ${
-                        pieceTheme === theme.id ? 'text-[#d4a843]' : 'text-neutral-400'
+                        pieceTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-400'
                       }`}>{theme.label}</span>
                     </button>
                   ))}
@@ -1115,7 +1192,7 @@ const Analysis = () => {
                       onClick={() => handleBoardThemeChange(theme.id)}
                       className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 transition-all ${
                         boardTheme === theme.id
-                          ? 'border-[#d4a843] bg-[#d4a843]/10'
+                          ? 'border-[#8B5CF6] bg-[#8B5CF6]/10'
                           : 'border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20'
                       }`}
                     >
@@ -1129,7 +1206,7 @@ const Analysis = () => {
                         })}
                       </div>
                       <span className={`text-[10px] font-bold ${
-                        boardTheme === theme.id ? 'text-[#d4a843]' : 'text-neutral-400'
+                        boardTheme === theme.id ? 'text-[#8B5CF6]' : 'text-neutral-400'
                       }`}>{theme.label}</span>
                     </button>
                   ))}
