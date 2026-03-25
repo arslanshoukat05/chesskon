@@ -112,6 +112,17 @@ CHANGE LOG
 -----------------------------------------------
 (Add new entries at the top, most recent first)
 
+[2026-03-25] Final UI Refinements, SEO Optimization, & Bug Fixes:
+  - Created "About Us" page (`About.jsx`) with platform mission and integrated into `App.jsx` routing and `Footer` navigation.
+  - Implemented SEO best practices: Generated `sitemap.xml` with core static routes.
+  - Added `react-helmet-async` for dynamic injected `<SEO>` meta tags (OpenGraph, Titles, Descriptions) across all individual routes.
+  - Appended an SEO-friendly FAQ component section to the bottom wrapper of the `Dashboard` homepage.
+  - Integrated `Web3Forms` submission into the `Feedback` form, utilizing transparent FormData logic for issue reporting.
+  - Fixed Daily Puzzle logic so the player orientation correctly updates based on playerColor and automatically flips (`puzzleLogic.js`).
+  - Corrected Puzzle status text so "White to Move / Black to Move" always properly mimics the blunder perspective.
+  - Fixed audio bugs by importing and triggering `playIncorrectSound()` for incorrect UCI puzzle moves to match the primary opening trainer.
+  - Updated custom SVG sidebar icons (Feedback) to leverage `currentColor` for better dynamic rendering.
+
 [2026-03-23] Updated Sidebar navigation icons to use custom SVG assets (NavIcons.jsx, Sidebar.jsx):
   - Created `src/components/icons/NavIcons.jsx` to wrap `home.svg`, `learn-openings.svg`, `daily-puzzle.svg`, `puzzles.svg`, and `game-analysis.svg` into React components.
   - Set `fill` and `stroke` attributes to `currentColor` inside the SVGs to support dynamic CSS coloring based on active route state.

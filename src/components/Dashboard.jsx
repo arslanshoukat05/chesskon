@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import SEO from './SEO';
 import { Search, Settings, ArrowRight, X, Puzzle, BookOpen } from 'lucide-react';
 import { Chessboard } from 'react-chessboard';
 import { BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, PIECE_THEMES, getSavedTheme, saveTheme, getKnightPreviewUrl } from '../utils/pieceThemes';
+import Footer from './Footer';
 
 import chesscomLogo from '../assets/chess.com-logo.png';
 import lichessLogo from '../assets/lichess logo.png';
@@ -183,6 +185,7 @@ const Dashboard = () => {
 
   return (
     <div className="flex flex-col lg:flex-row select-none" style={{ height: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+      <SEO title="Home" description="Chesskon is a heavily optimized, 100% free chess training platform. Master openings and analyze games." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto styled-scroll" style={{ maxHeight: '100vh', minWidth: 0 }}>
@@ -750,6 +753,47 @@ const Dashboard = () => {
             </div>
           </div>
         )}
+
+        {/* ── FAQ Section ── */}
+        <div className="px-4 pb-12 md:px-11 md:pb-16 flex flex-col gap-8">
+          <div className="flex flex-col items-center text-center gap-4 mb-4">
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, lineHeight: '40px', fontWeight: 700, color: '#e3e2e3', margin: 0 }}>
+              Frequently Asked Questions
+            </h2>
+            <p style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: 'rgba(255,255,255,0.6)', maxWidth: 600 }}>
+              Everything you need to know about Chesskon and how it can help you master the game.
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-[1000px] w-full mx-auto">
+            <div className="bg-[#1b1c1d] border border-white/10 p-6 rounded-2xl flex flex-col gap-3">
+              <h3 className="text-[#dab9ff] font-bold text-lg font-heading">Is Chesskon really 100% free?</h3>
+              <p className="text-neutral-400 text-sm leading-relaxed">
+                Yes! There are no premium subscriptions, no hidden fees, and absolutely no advertisements. We built this platform because we believe powerful chess training should be accessible to everyone.
+              </p>
+            </div>
+            <div className="bg-[#1b1c1d] border border-white/10 p-6 rounded-2xl flex flex-col gap-3">
+              <h3 className="text-[#dab9ff] font-bold text-lg font-heading">Do I need to create an account?</h3>
+              <p className="text-neutral-400 text-sm leading-relaxed">
+                No account is required. All of your opening training progress, theme settings, and preferences are automatically saved locally in your browser so you can pick up exactly where you left off.
+              </p>
+            </div>
+            <div className="bg-[#1b1c1d] border border-white/10 p-6 rounded-2xl flex flex-col gap-3">
+              <h3 className="text-[#dab9ff] font-bold text-lg font-heading">How does the Opening Trainer work?</h3>
+              <p className="text-neutral-400 text-sm leading-relaxed">
+                We use an interactive, hands-on approach. Instead of just reading notation, you play the moves directly on the board. The system automatically responds with the opponent's best moves and typical deviations, helping you build core muscle memory.
+              </p>
+            </div>
+            <div className="bg-[#1b1c1d] border border-white/10 p-6 rounded-2xl flex flex-col gap-3">
+              <h3 className="text-[#dab9ff] font-bold text-lg font-heading">What engine powers the Game Analysis?</h3>
+              <p className="text-neutral-400 text-sm leading-relaxed">
+                Our Game Analysis tool runs a highly optimized WebAssembly (WASM) implementation of Stockfish directly in your browser. This means you get grandmaster-level evaluation instantly, safely, and securely without relying on external servers.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <Footer />
       </main>
     </div>
   );

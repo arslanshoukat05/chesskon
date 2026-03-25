@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import SEO from './SEO';
 import { Link, useLocation } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
@@ -10,6 +11,7 @@ import { supportsSharedArrayBuffer } from '../utils/ChessEngine';
 import { fetchHybridEval } from '../utils/DatabaseAPI';
 import FetchGames from './FetchGames';
 import analysisLogo from '../assets/analysis.svg';
+import rotateBoardIcon from '../assets/rotate board.svg';
 import Sidebar from './Sidebar';
 import { PIECE_THEMES, getSavedTheme, saveTheme, buildCustomPieces, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 
@@ -636,7 +638,7 @@ const Analysis = () => {
      ══════════════════════════════════════════════ */
   return (
     <div className="analysis-root flex flex-col md:flex-row h-screen text-white overflow-hidden">
-      {/* ── LEFT SIDEBAR ── */}
+      <SEO title="Analysis Board" description="Analyze your games with the power of Stockfish 18 running locally in your browser." />
       <Sidebar />
 
       {/* ── BOARD AREA ── */}
@@ -718,7 +720,7 @@ const Analysis = () => {
                   className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-colors"
                   title="Flip board"
                 >
-                  <RotateCw className="w-4 h-4" />
+                  <img src={rotateBoardIcon} alt="Flip board" className="w-4 h-4" />
                 </button>
               </div>
             </div>

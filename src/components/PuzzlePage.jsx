@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import SEO from './SEO';
 import { Chess } from 'chess.js';
+import { playIncorrectSound } from '../utils/audio';
 import { Chessboard } from 'react-chessboard';
 import { Link, useLocation } from 'react-router-dom';
 import { Crown, BookOpen, ChevronDown, Heart, Trophy, Puzzle, Lightbulb, RefreshCw, ArrowLeft, CheckCircle2, XCircle, SkipForward } from 'lucide-react';
@@ -214,6 +216,7 @@ const PuzzlePage = () => {
             return true;
         } else {
             // Wrong move
+            playIncorrectSound();
             game.current.undo();
             setFen(game.current.fen());
             setStatus('failed_move');
@@ -304,28 +307,32 @@ const PuzzlePage = () => {
                             <p className="text-white font-semibold">Loading Puzzle...</p>
                         </div>
                     )}
-                    <Chessboard 
-                        id="PuzzleBoard" 
-                        position={fen} 
-                        onPieceDrop={(source, target, piece) => {
-                             setOptionSquares({});
-                             setMoveFrom('');
-                             return handlePieceDrop(source, target, piece);
-                        }}
-                        onPieceDragBegin={(piece, sourceSquare) => {
-                             setMoveFrom(sourceSquare);
-                             getMoveOptions(sourceSquare);
-                        }}
-                        onPieceDragEnd={() => setOptionSquares({})}
-                        onSquareClick={onSquareClick}
-                        boardOrientation={puzzleData?.playerColor || 'white'}
-                        customDarkSquareStyle={{ backgroundColor: boardColors.dark }}
-                        customLightSquareStyle={{ backgroundColor: boardColors.light }}
-                        customPieces={customPieces}
-                        customSquareStyles={optionSquares}
-                        customArrows={hintArrows}
-                        animationDuration={300}
-                    />
+                    {status !== 'loading' && puzzleData ? (
+                        <Chessboard 
+                            id="PuzzleBoard" 
+                            position={fen} 
+                            onPieceDrop={(source, target, piece) => {
+                                 setOptionSquares({});
+                                 setMoveFrom('');
+                                 return handlePieceDrop(source, target, piece);
+                            }}
+                            onPieceDragBegin={(piece, sourceSquare) => {
+                                 setMoveFrom(sourceSquare);
+                                 getMoveOptions(sourceSquare);
+                            }}
+                            onPieceDragEnd={() => setOptionSquares({})}
+                            onSquareClick={onSquareClick}
+                            boardOrientation={puzzleData.playerColor}
+                            customDarkSquareStyle={{ backgroundColor: boardColors.dark }}
+                            customLightSquareStyle={{ backgroundColor: boardColors.light }}
+                            customPieces={customPieces}
+                            customSquareStyles={optionSquares}
+                            customArrows={hintArrows}
+                            animationDuration={300}
+                        />
+                    ) : (
+                        <div className="w-full h-full bg-[#111215]" />
+                    )}
                 </div>
             </div>
 
@@ -362,8 +369,8 @@ const PuzzlePage = () => {
                                     
                                     <h2 className="text-lg font-bold">
                                         {status === 'loading' ? 'Loading...' :
-                                         status === 'playing' ? (puzzleData?.playerColor === 'white' ? 'White to Move' : 'Black to Move') :
-                                         status === 'failed_move' ? 'Incorrect Move' : 'Puzzle Solved!'}
+                                         status === 'solved' ? 'Puzzle Solved!' :
+                                         (puzzleData?.playerColor === 'white' ? 'White to Move' : 'Black to Move')}
                                     </h2>
                                 </div>
                                 

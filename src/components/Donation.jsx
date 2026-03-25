@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import SEO from './SEO';
 import Sidebar from './Sidebar';
+import Footer from './Footer';
 import { BarChart3, BookOpen, ShieldCheck, Swords, Medal, UserPlus, Volume2, VolumeX } from 'lucide-react';
 import backgroundAudio from '../assets/Audio.mp3';
 
@@ -91,7 +93,8 @@ const Donation = () => {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#121314', color: '#e3e2e3' }}>
+    <div className="flex flex-col lg:flex-row select-none" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+      <SEO title="Support Us" description="Support Chesskon's mission to keep powerful chess opening training and Stockfish analysis 100% free forever." />
       <Sidebar />
       <main
         className="flex-1 overflow-y-auto styled-scroll"
@@ -659,6 +662,8 @@ const Donation = () => {
             </div>
           </div>
         </section>
+
+        <Footer />
       </main>
     </div>
   );

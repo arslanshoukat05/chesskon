@@ -3,7 +3,12 @@
     "allow": [
       "mcp__Claude_Preview__preview_start",
       "mcp__mcp-registry__search_mcp_registry",
-      "Bash(node -e \":*)"
+      "Bash(node -e \":*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git checkout:*)",
+      "Bash(git merge:*)",
+      "Bash(git stash:*)"
     ]
   }
 }

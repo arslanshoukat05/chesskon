@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import SEO from './SEO';
 import { Link } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
 import { Filter, Search, ArrowRight, Settings } from 'lucide-react';
 import Sidebar from './Sidebar';
+import Footer from './Footer';
 
 export const courses = [
   {
@@ -465,6 +467,7 @@ const Courses = () => {
 
   return (
     <div className="flex flex-col lg:flex-row select-none" style={{ height: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+      <SEO title="Opening Courses" description="Explore completely free interactive chess opening repertoires. Master the London System, Sicilian Defense, and more." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto" style={{ maxHeight: '100vh', minWidth: 0 }}>
@@ -561,6 +564,8 @@ const Courses = () => {
             </div>
           )}
         </div>
+
+        <Footer />
       </main>
     </div>
   );

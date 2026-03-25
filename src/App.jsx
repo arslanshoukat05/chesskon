@@ -3,6 +3,9 @@ import { Routes, Route } from 'react-router-dom';
 import Dashboard from './components/Dashboard';
 import Courses from './components/Courses';
 import Donation from './components/Donation';
+import TermsOfService from './components/TermsOfService';
+import Feedback from './components/Feedback';
+import About from './components/About';
 
 // Lazy-load heavy pages for faster initial load
 const Analysis = lazy(() => import('./components/Analysis'));
@@ -41,6 +44,9 @@ function App() {
         <Route path="/practice" element={<PuzzlePage />} />
         <Route path="/course/:courseId" element={<ChessTrainer />} />
         <Route path="/donate" element={<Donation />} />
+        <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/feedback" element={<Feedback />} />
       </Routes>
     </Suspense>
   );

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Heart, Menu, X } from 'lucide-react';
+import { Heart, Menu, X, MessageSquare } from 'lucide-react';
 import chesskonLogo from '../assets/chesskon-logo.svg';
 import heartSupportIcon from '../assets/heart support.svg';
-import { NavHomeIcon, NavLearnOpeningsIcon, NavDailyPuzzleIcon, NavPuzzlesIcon, NavGameAnalysisIcon } from './icons/NavIcons';
+import { NavHomeIcon, NavLearnOpeningsIcon, NavDailyPuzzleIcon, NavPuzzlesIcon, NavGameAnalysisIcon, NavFeedbackIcon } from './icons/NavIcons';
 
 const Sidebar = () => {
   const location = useLocation();
@@ -15,6 +15,7 @@ const Sidebar = () => {
     { name: 'Game Analysis', path: '/analysis', icon: NavGameAnalysisIcon },
     { name: 'Daily Puzzle', path: '/puzzles', icon: NavDailyPuzzleIcon },
     { name: 'Puzzle Practice', path: '/practice', icon: NavPuzzlesIcon },
+    { name: 'Feedback', path: '/feedback', icon: NavFeedbackIcon },
   ];
 
   return (
@@ -32,7 +33,7 @@ const Sidebar = () => {
       {/* Top Section: Logo + Nav */}
       <div className="flex flex-col" style={{ gap: 24 }}>
         {/* Brand */}
-        <div className="flex items-center" style={{ gap: 12, padding: 8, borderRadius: 14 }}>
+        <Link to="/" className="flex items-center" style={{ gap: 12, padding: 8, borderRadius: 14, textDecoration: 'none' }}>
           <div
             className="flex items-center justify-center shrink-0"
             style={{ width: 40, height: 40 }}
@@ -49,7 +50,7 @@ const Sidebar = () => {
           >
             ChessKon
           </span>
-        </div>
+        </Link>
 
         {/* Navigation */}
         <nav className="flex flex-col" style={{ gap: 4 }}>

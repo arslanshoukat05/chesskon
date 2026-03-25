@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import SEO from './SEO';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { useNavigate, useParams, Link } from 'react-router-dom';
@@ -644,7 +645,7 @@ const ChessTrainer = () => {
 
     return (
         <div className="flex flex-col md:flex-row h-screen w-full overflow-hidden bg-[#121314]" onContextMenu={e => e.preventDefault()}>
-            {/* ── LEFT SIDEBAR ── */}
+            <SEO title={courseName ? `${courseName} Trainer` : 'Trainer'} description="Master this chess opening by playing moves via hands-on spaced repetition." />
             <Sidebar />
 
             {/* ── BOARD AREA ── */}
