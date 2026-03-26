@@ -102,7 +102,6 @@ const Sidebar = () => {
             height: 120,
             backgroundColor: 'rgba(166,132,255,0.5)',
             filter: 'blur(65px)',
-            willChange: 'transform',
           }}
         />
         <div
@@ -114,7 +113,6 @@ const Sidebar = () => {
             height: 120,
             backgroundColor: 'rgba(173,70,255,0.5)',
             filter: 'blur(65px)',
-            willChange: 'transform',
           }}
         />
 

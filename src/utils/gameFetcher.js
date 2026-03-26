@@ -36,7 +36,7 @@ export async function fetchChessComGames(username) {
     throw new Error(`No games found for Chess.com user "${username}".`);
   }
 
-  // 2. Fetch the most recent archive (last in the array)
+  // 2. Fetch the most recent archive
   const latestArchiveUrl = archives[archives.length - 1];
   const gamesRes = await fetch(latestArchiveUrl, {
     headers: { Accept: 'application/json' }
@@ -45,14 +45,29 @@ export async function fetchChessComGames(username) {
   if (!gamesRes.ok) throw new Error(`Failed to fetch games from Chess.com (${gamesRes.status}).`);
 
   const gamesData = await gamesRes.json();
-  const rawGames = gamesData?.games;
+  let rawGames = gamesData?.games || [];
 
-  if (!rawGames || rawGames.length === 0) {
+  // 3. If fewer than 50, also fetch the previous month
+  if (rawGames.length < 50 && archives.length >= 2) {
+    try {
+      const prevArchiveUrl = archives[archives.length - 2];
+      const prevRes = await fetch(prevArchiveUrl, {
+        headers: { Accept: 'application/json' }
+      });
+      if (prevRes.ok) {
+        const prevData = await prevRes.json();
+        rawGames = [...(prevData?.games || []), ...rawGames];
+      }
+    } catch { /* ignore previous month errors */ }
+  }
+
+  if (rawGames.length === 0) {
     throw new Error(`No recent games found for Chess.com user "${username}".`);
   }
 
-  // 3. Take the last 10 (most recent), map to unified shape
-  const recent = rawGames.slice(-10).reverse();
+  // 4. Sort by end_time descending, cap at 50
+  rawGames.sort((a, b) => (b.end_time || 0) - (a.end_time || 0));
+  const recent = rawGames.slice(0, 50);
 
   return recent.map((g, i) => {
     // Determine result string
@@ -90,7 +105,7 @@ export async function fetchLichessGames(username) {
   const user = username.trim();
 
   const res = await fetch(
-    `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=10&pgnInJson=true`,
+    `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=50&pgnInJson=true&sort=dateDesc&clocks=true`,
     {
       headers: {
         Accept: 'application/x-ndjson',

@@ -1,9 +1,11 @@
 // =====================================================
 // DatabaseAPI.js — Lichess API clients for hybrid eval
-// APIs used ONLY during manual review, never in batch.
+// Cloud eval used during batch analysis (200ms timeout)
+// and manual review (3s timeout).
 // =====================================================
 
-const API_TIMEOUT = 3000; // 3s abort timeout
+const API_TIMEOUT = 3000; // 3s abort timeout for review mode
+const FAST_TIMEOUT = 200; // 200ms abort timeout for batch analysis (Section 5.3)
 
 // ─── FEN helpers ─────────────────────────────────────
 
@@ -193,4 +195,66 @@ export async function fetchHybridEval(fen) {
   if (cloud) return cloud;
 
   return null;
+}
+
+// ─── Fast Cloud Eval for Batch Analysis (Section 5) ──
+// 200ms timeout. Returns parsed result or null on miss.
+// Cache hit requires: pvs.length >= multiPV AND depth >= minDepth.
+// All scores normalized to white's perspective.
+
+export async function fetchCloudEvalFast(fen, multiPV = 3, minDepth = 14) {
+  const encoded = encodeURIComponent(fen);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FAST_TIMEOUT);
+
+  let data;
+  try {
+    const res = await fetch(
+      `https://lichess.org/api/cloud-eval?fen=${encoded}&multiPv=${multiPV}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    data = await res.json();
+  } catch {
+    clearTimeout(timeoutId);
+    return null;
+  }
+
+  if (!data || !data.pvs || data.pvs.length === 0) return null;
+
+  // Cache hit validation (Section 5.2)
+  if (data.pvs.length < multiPV) return null;
+  if ((data.depth || 0) < minDepth) return null;
+
+  const isBlackToMove = fen.includes(' b ');
+
+  // Normalize scores to white's perspective (Section 5.4)
+  const normalizeScore = (score) => {
+    if (!score) return { type: 'cp', value: 0 };
+    return {
+      type: score.type,
+      value: isBlackToMove ? -score.value : score.value,
+    };
+  };
+
+  const pvLines = data.pvs.map((line, idx) => {
+    let lineScore;
+    if (line.mate !== undefined) lineScore = { type: 'mate', value: line.mate };
+    else lineScore = { type: 'cp', value: line.cp || 0 };
+    return {
+      multipv: idx + 1,
+      score: normalizeScore(lineScore),
+      pv: line.moves ? line.moves.split(' ') : [],
+      depth: data.depth || 0,
+    };
+  });
+
+  const bestLine = pvLines[0];
+  return {
+    bestMove: bestLine?.pv?.[0] || null,
+    lines: pvLines,
+    depth: data.depth || 0,
+    source: 'cloud',
+  };
 }

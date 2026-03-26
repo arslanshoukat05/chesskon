@@ -48,21 +48,21 @@ const OPENINGS_LIST = [
 ];
 
 const CATEGORY_UI = {
+  opening: { label: 'Opening', color: 'text-amber-300', bg: 'bg-[#b6845a]', hex: '#b6845a', icon: 'BK', message: 'A well-known opening move.' },
+  forced: { label: 'Forced', color: 'text-slate-300', bg: 'bg-[#64748b]', hex: '#64748b', icon: '⬜', message: 'A forced move.' },
   brilliant: { label: 'Brilliant', color: 'text-teal-300', bg: 'bg-[#1b9e94]', hex: '#1b9e94', icon: '!!', message: 'A brilliant sacrifice!' },
-  great: { label: 'Great', color: 'text-sky-300', bg: 'bg-[#5b8baf]', hex: '#5b8baf', icon: '!', message: 'The only strong move in the position.' },
-  book: { label: 'Book', color: 'text-amber-300', bg: 'bg-[#b6845a]', hex: '#b6845a', icon: 'BK', message: 'This is a well-known book move.' },
+  great: { label: 'Great', color: 'text-sky-300', bg: 'bg-[#5b8baf]', hex: '#5b8baf', icon: '!', message: 'A great critical move.' },
   best: { label: 'Best', color: 'text-lime-300', bg: 'bg-[#8B5CF6]', hex: '#8B5CF6', icon: '★', message: 'You found the best move.' },
-  excellent: { label: 'Excellent', color: 'text-lime-200', bg: 'bg-[#8B5CF6]', hex: '#8B5CF6', icon: '+', message: 'An excellent move, very close to the best.' },
-  good: { label: 'Good', color: 'text-lime-100', bg: 'bg-[#72924f]', hex: '#72924f', icon: '=', message: 'A solid, good move.' },
-  inaccuracy: { label: 'Inaccuracy', color: 'text-yellow-400', bg: 'bg-[#f4ba3e]', hex: '#f4ba3e', icon: '?!', message: 'Not the best. A small inaccuracy.' },
+  excellent: { label: 'Excellent', color: 'text-lime-200', bg: 'bg-[#8B5CF6]', hex: '#8B5CF6', icon: '+', message: 'An excellent move.' },
+  okay: { label: 'Okay', color: 'text-lime-100', bg: 'bg-[#72924f]', hex: '#72924f', icon: '=', message: 'An okay move.' },
+  inaccuracy: { label: 'Inaccuracy', color: 'text-yellow-400', bg: 'bg-[#f4ba3e]', hex: '#f4ba3e', icon: '?!', message: 'A small inaccuracy.' },
   mistake: { label: 'Mistake', color: 'text-orange-400', bg: 'bg-[#df7d48]', hex: '#df7d48', icon: '?', message: 'A mistake that gives your opponent an edge.' },
-  miss: { label: 'Miss', color: 'text-red-300', bg: 'bg-[#db5949]', hex: '#db5949', icon: 'x', message: 'You missed a winning opportunity.' },
   blunder: { label: 'Blunder', color: 'text-red-400', bg: 'bg-[#bc3321]', hex: '#bc3321', icon: '??', message: 'A serious blunder that changes the game.' }
 };
 
 const CATEGORY_ORDER = [
-  'brilliant', 'great', 'book', 'best', 'excellent',
-  'good', 'inaccuracy', 'mistake', 'miss', 'blunder'
+  'opening', 'forced', 'brilliant', 'great', 'best',
+  'excellent', 'okay', 'inaccuracy', 'mistake', 'blunder'
 ];
 
 const ENGINE_OPTIONS = [
@@ -157,6 +157,13 @@ const Analysis = () => {
   const boardWrapRef = useRef(null);
   const boardSizeRef = useRef(0);
   const hybridDebounceRef = useRef(null);
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+    };
+  }, []);
 
   /* ── Handle PGN auto-analyze from Dashboard navigation ── */
   const hasHandledNavState = useRef(false);
@@ -201,6 +208,10 @@ const Analysis = () => {
     const pgn = pgnOverride || pgnInput;
     if (!pgn.trim() || isAnalyzing) return;
     if (pgnOverride) setPgnInput(pgnOverride);
+    
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    abortControllerRef.current = new AbortController();
+    
     extractPlayerNames(pgn);
     setIsAnalyzing(true);
     setIsPlaying(false);
@@ -211,11 +222,13 @@ const Analysis = () => {
       const selectedEngine = ENGINE_OPTIONS.find(opt => opt.id === analysisSettings.engineId) || ENGINE_OPTIONS[0];
       const data = await analyzePGN(pgn, setProgressText, {
         ...analysisSettings,
-        enginePath: selectedEngine.path
+        enginePath: selectedEngine.path,
+        abortSignal: abortControllerRef.current.signal
       });
       setReportData(data);
     } catch (e) {
       console.error(e);
+      if (e?.message?.includes('aborted')) return;
       if (String(e?.message || '').includes('Engine failed')) {
         alert('Engine failed to load. Please refresh and try again.');
       } else {
@@ -535,7 +548,7 @@ const Analysis = () => {
     if (!activeMove || !activeMove.to) return null;
     const catKey = activeMove.category?.toLowerCase();
     if (!catKey) return null;
-    const showBadge = ['blunder', 'mistake', 'inaccuracy', 'brilliant', 'great', 'best', 'good', 'excellent'].includes(catKey);
+    const showBadge = ['blunder', 'mistake', 'inaccuracy', 'okay', 'excellent', 'best', 'great', 'brilliant', 'forced', 'opening'].includes(catKey);
     if (!showBadge) return null;
     const fileIndex = 'abcdefgh'.indexOf(activeMove.to[0]);
     const rank = parseInt(activeMove.to[1], 10);
@@ -558,14 +571,19 @@ const Analysis = () => {
     const ui = CATEGORY_UI[catKey];
     if (!ui) return null;
 
-    const isNegative = ['blunder', 'mistake', 'miss', 'inaccuracy'].includes(catKey);
+    const isNegative = ['blunder', 'mistake', 'inaccuracy', 'okay'].includes(catKey);
     const bannerBg = isNegative ? ui.hex : '#8B5CF6';
+
+    let message = ui.message;
+    if (catKey === 'opening' && activeMove.openingName) {
+      message = `Opening: ${activeMove.openingName}`;
+    }
 
     return {
       catKey,
       label: ui.label,
       icon: ui.icon,
-      message: ui.message,
+      message,
       bannerBg,
       bestMoveSan,
       bestMoveEval,
@@ -838,18 +856,25 @@ const Analysis = () => {
         )}
 
         {/* ── Analyzing spinner ── */}
-        {isAnalyzing && (
-          <div className="p-8 flex flex-col items-center justify-center h-full gap-5">
-            <RefreshCw className="w-10 h-10 text-[#8B5CF6] animate-spin" />
-            <div className="text-center">
-              <p className="font-bold text-xl mb-2">Analyzing Game...</p>
-              <p className="text-sm text-neutral-400 font-mono tracking-wide">{progressText}</p>
+        {isAnalyzing && (() => {
+          const pctMatch = progressText.match(/(\d+)%/);
+          const pct = pctMatch ? parseInt(pctMatch[1], 10) : 0;
+          return (
+            <div className="p-8 flex flex-col items-center justify-center h-full gap-5">
+              <RefreshCw className="w-10 h-10 text-[#8B5CF6] animate-spin" />
+              <div className="text-center">
+                <p className="font-bold text-xl mb-2">Analyzing Game...</p>
+                <p className="text-sm text-neutral-400 font-mono tracking-wide">{progressText}</p>
+              </div>
+              <div className="w-48 h-2 bg-neutral-800 rounded-full overflow-hidden mt-4">
+                <div 
+                  className="h-full bg-[#8B5CF6] rounded-full transition-all duration-300 ease-out" 
+                  style={{ width: `${pct}%` }} 
+                />
+              </div>
             </div>
-            <div className="w-48 h-2 bg-neutral-800 rounded-full overflow-hidden mt-4">
-              <div className="h-full bg-[#8B5CF6] rounded-full w-1/2 animate-[pulse_1s_ease-in-out_infinite]" />
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ══════ PHASE 1: Summary ══════ */}
         {reportData && !isAnalyzing && reviewPhase === 'summary' && (
@@ -890,6 +915,12 @@ const Analysis = () => {
                   </div>
                   <span className="font-semibold text-[12px] text-neutral-300 max-w-[90px] truncate text-center">{playerNames.white}</span>
                   <div className="bg-white text-black font-black text-lg px-3 py-1 rounded shadow">{reportData.accuracy.white}</div>
+                  {reportData.estimatedElo && (
+                    <div className="flex flex-col items-center mt-1">
+                      <span className="text-[11px] text-neutral-400 font-mono">~{reportData.estimatedElo.white} Elo</span>
+                      <span className="text-[9px] text-neutral-500 font-mono mt-0.5">{reportData.acpl.white} ACPL</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Label */}
@@ -904,6 +935,12 @@ const Analysis = () => {
                   </div>
                   <span className="font-semibold text-[12px] text-neutral-300 max-w-[90px] truncate text-center">{playerNames.black}</span>
                   <div className="bg-[#2c2b29] text-white font-black text-lg px-3 py-1 rounded border border-[#444]">{reportData.accuracy.black}</div>
+                  {reportData.estimatedElo && (
+                    <div className="flex flex-col items-center mt-1">
+                      <span className="text-[11px] text-neutral-400 font-mono">~{reportData.estimatedElo.black} Elo</span>
+                      <span className="text-[9px] text-neutral-500 font-mono mt-0.5">{reportData.acpl.black} ACPL</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -932,12 +969,18 @@ const Analysis = () => {
             </div>
 
             {/* Start Review button */}
-            <div className="p-4 shrink-0 border-t border-[#333]">
+            <div className="p-4 shrink-0 border-t border-[#333] flex flex-col gap-2">
               <button
                 onClick={startReview}
                 className="review-start-btn w-full py-3.5 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-bold rounded-xl transition-all shadow-lg flex justify-center items-center gap-2 text-[15px] hover:scale-[1.01] active:scale-[0.99]"
               >
                 Start Review
+              </button>
+              <button
+                onClick={() => setReportData(null)}
+                className="w-full py-2.5 bg-[#2b2d32] hover:bg-[#353840] border border-white/10 text-neutral-300 font-semibold rounded-xl transition-all flex justify-center items-center gap-2 text-[14px]"
+              >
+                Review New Game
               </button>
             </div>
           </div>

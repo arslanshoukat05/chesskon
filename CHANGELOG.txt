@@ -112,6 +112,17 @@ CHANGE LOG
 -----------------------------------------------
 (Add new entries at the top, most recent first)
 
+[2026-03-26] Chess Analyzer Specification Overhaul:
+  - Rewrote ChessEngine.js to utilize a multi-threaded Stockfish worker pool (stockfish-18-lite.js) with dynamic scaling, a FIFO job queue, and accurate UCI options handling (MultiPV, Castling normalization).
+  - Centralized move classification in AnalysisLogic.js using the priority-ordered list: Opening, Forced, Brilliant, Great, Best, Excellent, Okay, Inaccuracy, Mistake, Blunder.
+  - Implemented logistic win-percentage math and weighted+harmonic mean blend for Accuracy (CAPS) formulas.
+  - Added ACPL-based Elo estimation anchored to known Lichess/Chess.com ratings.
+  - Integrated local openings database (openingsLookup.js) for FEN-based book move detection.
+  - Enhanced fetchCloudEvalFast in DatabaseAPI.js with a 200ms timeout to cache-hit Lichess server evaluations before falling back to local WASM processing.
+  - Amplified Game Fetching logic to accurately sort and grab up to 50 recent games from Chess.com and Lichess.
+  - Updated Analysis.jsx UI with specific category badges, Elo stats, dynamic progress bars based on position count, and custom "pookie" buttons. Added "Review New Game" action logic to the summary screen.
+  - Revamped Donations page Buttons, adding background glows to the "Top Donors" card and updating CTA styling.
+
 [2026-03-25] Final UI Refinements, SEO Optimization, & Bug Fixes:
   - Created "About Us" page (`About.jsx`) with platform mission and integrated into `App.jsx` routing and `Footer` navigation.
   - Implemented SEO best practices: Generated `sitemap.xml` with core static routes.

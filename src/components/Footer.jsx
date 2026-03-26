@@ -73,6 +73,9 @@ const Footer = () => {
               <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Legal
               </span>
+              <Link to="/privacy" style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', textDecoration: 'none', transition: 'color 0.15s' }} className="hover:text-[#dab9ff]">
+                Privacy Policy
+              </Link>
               <Link to="/terms" style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', textDecoration: 'none', transition: 'color 0.15s' }} className="hover:text-[#dab9ff]">
                 Terms of Service
               </Link>

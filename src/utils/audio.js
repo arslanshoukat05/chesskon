@@ -1,35 +1,62 @@
-const sounds = {
-    move: new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3'),
-    capture: new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/capture.mp3'),
-    check: new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-check.mp3'),
-    incorrect: new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/illegal.mp3')
+let audioCtx = null;
+const buffers = {
+    move: null,
+    capture: null,
+    check: null,
+    incorrect: null,
+    notify: null,
+    castle: null
 };
 
-// Pre-load
-Object.values(sounds).forEach(audio => {
-    audio.load();
-});
+const SOUND_URLS = {
+    move: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3',
+    capture: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/capture.mp3',
+    check: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-check.mp3',
+    incorrect: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/illegal.mp3',
+    notify: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/notify.mp3',
+    castle: 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/castle.mp3'
+};
+
+const initAudio = () => {
+    if (typeof window === 'undefined') return;
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        for (const [key, url] of Object.entries(SOUND_URLS)) {
+            fetch(url)
+                .then(res => res.arrayBuffer())
+                .then(data => audioCtx.decodeAudioData(data))
+                .then(buffer => { buffers[key] = buffer; })
+                .catch(e => console.error("Audio load error:", e));
+        }
+    }
+};
+
+const playSound = (type) => {
+    if (typeof window === 'undefined') return;
+    if (!audioCtx) initAudio();
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+    const buffer = buffers[type];
+    if (buffer) {
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+    }
+};
 
 export const playMoveSound = (game, move) => {
     try {
         let type = 'move';
         if (game.inCheck()) {
             type = 'check';
+        } else if (move && (move.san === 'O-O' || move.san === 'O-O-O' || (move.flags && (move.flags.includes('k') || move.flags.includes('q'))))) {
+            type = 'castle';
         } else if (move && move.captured) {
             type = 'capture';
         }
-        
-        const audio = sounds[type];
-        if (audio) {
-            audio.currentTime = 0;
-            const playPromise = audio.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => {
-                    // Autoplay prevented. Silently handle.
-                    console.log("Audio play blocked by browser:", error);
-                });
-            }
-        }
+        playSound(type);
     } catch (e) {
         console.error("Audio play error:", e);
     }
@@ -37,14 +64,15 @@ export const playMoveSound = (game, move) => {
 
 export const playIncorrectSound = () => {
     try {
-        const audio = sounds.incorrect;
-        if (audio) {
-            audio.currentTime = 0;
-            const playPromise = audio.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(error => console.log("Audio play blocked:", error));
-            }
-        }
+        playSound('incorrect');
+    } catch (e) {
+        console.error("Audio play error:", e);
+    }
+};
+
+export const playNotifySound = () => {
+    try {
+        playSound('notify');
     } catch (e) {
         console.error("Audio play error:", e);
     }

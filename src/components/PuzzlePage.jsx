@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import SEO from './SEO';
 import { Chess } from 'chess.js';
-import { playIncorrectSound } from '../utils/audio';
+import { playIncorrectSound, playMoveSound, playNotifySound } from '../utils/audio';
 import { Chessboard } from 'react-chessboard';
 import { Link, useLocation } from 'react-router-dom';
 import { Crown, BookOpen, ChevronDown, Heart, Trophy, Puzzle, Lightbulb, RefreshCw, ArrowLeft, CheckCircle2, XCircle, SkipForward } from 'lucide-react';
@@ -29,9 +29,7 @@ const OPENINGS_LIST = [
   { id: 'kings-indian', name: "King's Indian" },
 ];
 
-const moveSound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3');
-const captureSound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/capture.mp3');
-const notifySound = new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/notify.mp3');
+
 
 const PuzzlePage = () => {
     const location = useLocation();
@@ -106,9 +104,7 @@ const PuzzlePage = () => {
                 setTimeout(() => {
                     const move = game.current.move(data.blunderMove);
                     if (move) {
-                        if (game.current.inCheck()) checkSound?.play().catch(() => {});
-                        else if (move.captured) captureSound?.play().catch(() => {});
-                        else moveSound?.play().catch(() => {});
+                        playMoveSound(game.current, move);
                         setFen(game.current.fen());
                     }
                     setStatus('playing');
@@ -138,18 +134,7 @@ const PuzzlePage = () => {
         loadPuzzle(mode);
     }, [mode]);
 
-    const moveSound = useMemo(() => typeof Audio !== 'undefined' ? new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3') : null, []);
-    const captureSound = useMemo(() => typeof Audio !== 'undefined' ? new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/capture.mp3') : null, []);
-    const notifySound = useMemo(() => typeof Audio !== 'undefined' ? new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/notify.mp3') : null, []);
-    const checkSound = useMemo(() => typeof Audio !== 'undefined' ? new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-check.mp3') : null, []);
 
-    // Set volumes
-    useEffect(() => {
-        if (moveSound) moveSound.volume = 0.5;
-        if (captureSound) captureSound.volume = 0.5;
-        if (notifySound) notifySound.volume = 0.5;
-        if (checkSound) checkSound.volume = 0.5;
-    }, [moveSound, captureSound, notifySound, checkSound]);
 
     const handlePieceDrop = (sourceSquare, targetSquare, piece) => {
         if (status !== 'playing' && status !== 'failed_move') return false;
@@ -176,9 +161,7 @@ const PuzzlePage = () => {
 
         if (isCorrect) {
             // Correct move!
-            if (game.current.inCheck()) checkSound?.play().catch(() => {});
-            else if (moveObj.captured) captureSound?.play().catch(() => {});
-            else moveSound?.play().catch(() => {});
+            playMoveSound(game.current, moveObj);
             
             setFen(game.current.fen());
             setStatus('playing');
@@ -192,7 +175,7 @@ const PuzzlePage = () => {
             // Is the puzzle over?
             if (nextStep >= puzzleData.solution.length) {
                 setTimeout(() => {
-                    notifySound.play().catch(()=>{});
+                    playNotifySound();
                     setStatus('solved');
                 }, 300);
             } else {
@@ -205,9 +188,7 @@ const PuzzlePage = () => {
                     
                     const replyObj = game.current.move({ from: rFrom, to: rTo, promotion: rProm });
                     if (replyObj) {
-                        if (game.current.inCheck()) checkSound?.play().catch(() => {});
-                        else if (replyObj.captured) captureSound?.play().catch(() => {});
-                        else moveSound?.play().catch(() => {});
+                        playMoveSound(game.current, replyObj);
                         setFen(game.current.fen());
                         setStepIndex(nextStep + 1);
                     }

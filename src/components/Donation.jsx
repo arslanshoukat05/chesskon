@@ -59,12 +59,12 @@ const Donation = () => {
           try {
             await audio.play();
             setIsPlaying(true);
-          } catch(e) {}
+          } catch (e) { }
           document.removeEventListener('click', enableAudio);
           document.removeEventListener('keydown', enableAudio);
           document.removeEventListener('scroll', enableAudio);
         };
-        
+
         document.addEventListener('click', enableAudio);
         document.addEventListener('keydown', enableAudio);
         document.addEventListener('scroll', enableAudio, { passive: true });
@@ -259,17 +259,17 @@ const Donation = () => {
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
               <a
                 href="#founding-champion"
+                className="hover:-translate-y-1 hover:shadow-[0_8px_20px_-6px_rgba(218,185,255,0.6)] transition-all duration-300"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '20px 40px',
-                  borderRadius: 12,
+                  padding: '12px 28px',
+                  borderRadius: 9999,
                   backgroundImage: 'linear-gradient(135deg, #dab9ff 0%, #bb86fc 100%)',
                   fontFamily: 'var(--font-heading)',
                   fontWeight: 700,
-                  fontSize: 18,
-                  lineHeight: '28px',
+                  fontSize: 15,
                   color: '#2a0053',
                   textDecoration: 'none',
                   whiteSpace: 'nowrap',
@@ -279,17 +279,18 @@ const Donation = () => {
               </a>
               <a
                 href="#why-we-are-free"
+                className="hover:-translate-y-1 hover:shadow-[0_8px_20px_-6px_rgba(218,185,255,0.3)] transition-all duration-300"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '21px 41px',
-                  borderRadius: 12,
-                  border: '1px solid rgba(75,68,82,0.3)',
+                  padding: '12px 28px',
+                  borderRadius: 9999,
+                  border: '1px solid rgba(218,185,255,0.4)',
+                  background: 'rgba(218,185,255,0.05)',
                   fontFamily: 'var(--font-heading)',
                   fontWeight: 700,
-                  fontSize: 18,
-                  lineHeight: '28px',
+                  fontSize: 15,
                   color: '#dab9ff',
                   textDecoration: 'none',
                   whiteSpace: 'nowrap',
@@ -476,7 +477,7 @@ const Donation = () => {
             style={{
               position: 'relative',
               overflow: 'hidden',
-              background: 'rgba(218,185,255,0.12)',
+              background: 'rgb(120 0 255 / 6%)',
               backdropFilter: 'blur(10px)',
               border: '1px solid rgba(218,185,255,0.2)',
               borderRadius: 24,
@@ -493,9 +494,9 @@ const Donation = () => {
                 right: -96,
                 width: 384,
                 height: 384,
-                background: 'rgba(218,185,255,0.2)',
+                background: 'rgba(166, 132, 255, 0.5)',
                 borderRadius: 9999,
-                filter: 'blur(50px)',
+                filter: 'blur(200px)',
               }}
             />
             <div
@@ -505,9 +506,9 @@ const Donation = () => {
                 left: -96,
                 width: 384,
                 height: 384,
-                background: 'rgba(70,245,224,0.1)',
+                background: 'rgba(173, 70, 255, 0.5)',
                 borderRadius: 9999,
-                filter: 'blur(50px)',
+                filter: 'blur(200px)',
               }}
             />
 
@@ -559,29 +560,29 @@ const Donation = () => {
               {/* Support button */}
               <a
                 href="mailto:support@chesskon.com"
+                className="hover:-translate-y-1 hover:shadow-[0_8px_20px_-6px_rgba(218,185,255,0.6)] transition-all duration-300"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 16,
-                  padding: '24px 48px',
-                  borderRadius: 12,
+                  gap: 10,
+                  padding: '14px 32px',
+                  borderRadius: 9999,
                   backgroundImage: 'linear-gradient(135deg, #dab9ff 0%, #bb86fc 100%)',
                   border: 'none',
                   cursor: 'pointer',
                   fontFamily: 'var(--font-heading)',
-                  fontWeight: 800,
-                  fontSize: 20,
-                  lineHeight: '28px',
+                  fontWeight: 700,
+                  fontSize: 16,
                   color: '#2a0053',
                   marginBottom: 16,
                   textDecoration: 'none',
                 }}
               >
-                <span>📧</span>
+                <span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" color="#ffffff" fill="none" viewBox="0 0 24 24"><path d="M2 12C2 8.22876 2 6.34315 3.17157 5.17157C4.34315 4 6.22876 4 10 4H14C17.7712 4 19.6569 4 20.8284 5.17157C22 6.34315 22 8.22876 22 12C22 15.7712 22 17.6569 20.8284 18.8284C19.6569 20 17.7712 20 14 20H10C6.22876 20 4.34315 20 3.17157 18.8284C2 17.6569 2 15.7712 2 12Z" stroke="#2a0053" stroke-width="2"></path><path d="M6 8L8.1589 9.79908C9.99553 11.3296 10.9139 12.0949 12 12.0949C13.0861 12.0949 14.0045 11.3296 15.8411 9.79908L18 8" stroke="#2a0053" stroke-width="1.5" stroke-linecap="round"></path></svg></span>
                 Email us to Donate
               </a>
-              
+
               <p
                 style={{
                   fontFamily: 'var(--font-body)',
@@ -620,42 +621,55 @@ const Donation = () => {
                 </span>
 
                 {/* Donors info */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-                  <div style={{ paddingBottom: 8 }}>
+                <div
+                  className="hover:scale-[1.02] transition-transform duration-300"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 12,
+                    background: 'radial-gradient(120% 120% at 50% 0%, rgba(218,185,255,0.15) 0%, rgba(18,19,20,0.4) 100%)',
+                    border: '1px dashed rgba(218,185,255,0.3)',
+                    borderRadius: 20,
+                    padding: '32px 48px',
+                    boxShadow: '0 0 30px rgba(218,185,255,0.1)',
+                  }}
+                >
+                  <div style={{ paddingBottom: 4 }}>
                     <div
                       style={{
-                        width: 64,
-                        height: 64,
+                        width: 56,
+                        height: 56,
                         borderRadius: 9999,
-                        background: '#1f2021',
+                        background: 'linear-gradient(135deg, rgba(218,185,255,0.2) 0%, rgba(18,19,20,0) 100%)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        border: '1px solid rgba(218,185,255,0.1)',
                       }}
                     >
-                      <UserPlus style={{ width: 27, height: 20, color: '#cdc3d4' }} />
+                      <UserPlus style={{ width: 24, height: 24, color: '#dab9ff' }} />
                     </div>
                   </div>
                   <span
                     style={{
-                      fontFamily: 'var(--font-body)',
-                      fontWeight: 500,
-                      fontSize: 20,
-                      lineHeight: '28px',
+                      fontFamily: 'var(--font-heading)',
+                      fontWeight: 700,
+                      fontSize: 24,
                       color: '#e3e2e3',
                     }}
                   >
-                    0 Supporters
+                    Be our First Donor
                   </span>
                   <span
                     style={{
                       fontFamily: 'var(--font-body)',
-                      fontSize: 16,
-                      lineHeight: '24px',
+                      fontSize: 15,
                       color: '#cdc3d4',
+                      textAlign: 'center'
                     }}
                   >
-                    Be our First Donor and claim your place in the Sanctuary&rsquo;s history.
+                    Start the support wall and help us.
                   </span>
                 </div>
               </div>

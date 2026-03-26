@@ -3,123 +3,75 @@ import Sidebar from './Sidebar';
 import Footer from './Footer';
 import SEO from './SEO';
 
+const PolicySection = ({ title, date, children }) => (
+  <section className="flex flex-col gap-6 p-8 rounded-2xl bg-[#1b1c1d] border border-white/5">
+    <div>
+      <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, fontWeight: 700, color: '#dab9ff', marginBottom: date ? 8 : 0 }}>
+        {title}
+      </h2>
+      {date && <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Last Updated: {date}</p>}
+    </div>
+    <div style={{ fontSize: 16, lineHeight: '28px', color: 'rgba(255,255,255,0.7)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {children}
+    </div>
+  </section>
+);
+
 const About = () => {
   return (
     <div className="flex flex-col lg:flex-row" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
-      <SEO title="About Us" description="Learn why we built Chesskon, a free, interactive alternative for learning chess openings, tactics, and analysis." />
+      <SEO title="About Us" description="About ChessKon and Acknowledgements." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto styled-scroll">
         <div className="flex-1" style={{ padding: '48px 24px' }}>
-          <div style={{ maxWidth: 768, margin: '0 auto', fontFamily: 'var(--font-body)' }}>
+          <div style={{ maxWidth: 860, margin: '0 auto', fontFamily: 'var(--font-body)' }}>
 
             {/* Header */}
-            <div style={{ marginBottom: 48 }}>
+            <div style={{ marginBottom: 48, textAlign: 'center' }}>
               <h1
                 style={{
                   fontFamily: 'var(--font-heading)',
-                  fontSize: 42,
-                  fontWeight: 700,
-                  color: '#dab9ff',
+                  fontSize: 48,
+                  fontWeight: 800,
+                  color: '#ffffff',
                   marginBottom: 16,
                   lineHeight: 1.2,
                 }}
               >
-                About Chesskon: The Ultimate Free Chess Opening Trainer
+                About Us
               </h1>
-              <p style={{ fontSize: 18, lineHeight: '28px', color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
-                Welcome to Chesskon.com! your ad-free, account-free toolkit for mastering the game of chess. We believe that building a bulletproof repertoire and analyzing your games shouldn't require a monthly subscription.
+              <p style={{ fontSize: 18, lineHeight: '28px', color: 'rgba(255,255,255,0.6)', fontWeight: 500, maxWidth: 600, margin: '0 auto' }}>
+                Everything you need to know about ChessKon, who we are.
               </p>
             </div>
 
-            {/* Content Sections */}
-            <div className="flex flex-col" style={{ gap: 40 }}>
+            <div className="flex flex-col gap-12">
 
-              {/* Why We Built Chesskon */}
-              <section>
-                <h2 style={{ fontSize: 24, fontWeight: 700, color: '#ffffff', marginBottom: 16 }}>
-                  Why We Built Chesskon (The "Free Chessreps" Alternative)
-                </h2>
-                <div style={{ fontSize: 16, lineHeight: '26px', color: 'rgba(255,255,255,0.6)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <p>
-                    If you are serious about chess, you know that drilling openings line-by-line is the most effective way to gain an early advantage. Premium tools like Chessreps revolutionized this space by offering deep, interactive repertoire training. We loved the concept, but we hated the paywall.
-                  </p>
-                  <p>
-                    We realized that players everywhere needed access to this kind of powerful, spaced-repetition training without having to pull out a credit card. So, we built our own version from the ground up and made it 100% free for the public.
-                  </p>
-                  <p style={{ fontWeight: 600, color: '#dab9ff' }}>
-                    Chesskon gives you the exact same style of premium, interactive opening memorization, but without the premium price tag.
-                  </p>
+              {/* About Us */}
+              <PolicySection title="Our Story">
+                <p>At ChessKon, we believe that grandmaster-level chess preparation shouldn't be locked behind a paywall.</p>
+                <p>Chess has experienced a massive global boom, but the tools required to truly improve—deep engine analysis, comprehensive opening trees, and tactical evaluations—are often heavily restricted or prohibitively expensive. We set out to change that.</p>
+                <p>ChessKon is built on a simple philosophy: high-level chess analysis should be free, fast, and accessible to everyone.</p>
+                <p>We built this platform from the ground up using modern web technologies to bring desktop-class engine power directly into your browser. There are no logins, no paywalls, and no intrusive trackers. Whether you are reviewing a recent tournament game, studying complex opening lines, or sharpening your tactics, ChessKon provides an unrestricted environment to elevate your game.</p>
+                <p style={{ fontWeight: 600, color: '#dab9ff' }}>Focus on your moves. We'll handle the rest.</p>
+              </PolicySection>
+
+              {/* Credits & Acknowledgements */}
+              <PolicySection title="Credits & Acknowledgements">
+                <p>ChessKon stands on the shoulders of giants. Our platform is made possible by the incredible work of the open-source community and the broader chess world. We are deeply grateful to the following projects and organizations:</p>
+                <div className="flex flex-col gap-4 mt-2">
+                  <p><strong>Stockfish:</strong> The heart of our local analysis. Stockfish is the world’s strongest open-source chess engine, allowing us to bring top-tier evaluation directly to your browser.</p>
+                  <p><strong>Lichess.org:</strong> An incredible champion of open-source chess. We utilize their public APIs for cloud evaluations, opening explorer data, and endgame tablebases.</p>
+                  <p><strong>Chess.com:</strong> For providing public API access that allows our users to seamlessly import and review their recently played games.</p>
+                  <p><strong>React & The Frontend Ecosystem:</strong> ChessKon's interface is built with modern tools including React, Vite, and Tailwind CSS, allowing for a smooth, responsive, and beautiful user experience.</p>
+                  <p><strong>Chess Libraries:</strong> We utilize open-source libraries like chess.js for game logic and react-chessboard for our board rendering.</p>
+                  <p><strong>Icons & Visuals:</strong> Interface iconography is provided by the excellent open-source Solar-Icons.</p>
                 </div>
-              </section>
-
-              {/* Master Chess Openings */}
-              <section>
-                <h2 style={{ fontSize: 24, fontWeight: 700, color: '#ffffff', marginBottom: 16 }}>
-                  Master Chess Openings with All Variations
-                </h2>
-                <div style={{ fontSize: 16, lineHeight: '26px', color: 'rgba(255,255,255,0.6)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <p>
-                    Whether you are aiming to break out of the 400 ELO range or aggressively pushing past 1500, the opening phase dictates the flow of your game. Our platform is heavily optimized to help you learn chess openings and all their variations through active, hands-on practice.
-                  </p>
-                  <p>
-                    Instead of just reading theory, you play the moves on the board. When your opponent deviates, you learn the exact punishment. From trapping opponents in the Scotch Gambit and Fried Liver Attack, to establishing rock-solid positions with the London System, the Alapin Sicilian, or the Bishop's Opening, our trainer ensures you never forget your lines.
-                  </p>
-
-                  <ul style={{ listStyleType: 'disc', paddingLeft: 24, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <li>
-                      <strong style={{ color: '#fff' }}>Interactive Repertoire Builder:</strong> Drill your favorite openings move-by-move until they become pure muscle memory.
-                    </li>
-                    <li>
-                      <strong style={{ color: '#fff' }}>Deep Variation Trees:</strong> Don't just learn the main lines. Explore sidelines, traps, and complex variations so you are never caught off guard.
-                    </li>
-                    <li>
-                      <strong style={{ color: '#fff' }}>Zero Data Tracking:</strong> Your opening progress is saved locally directly in your browser. We don't track your data or require a login.
-                    </li>
-                  </ul>
+                <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                  <p style={{ fontStyle: 'italic', color: 'rgba(255,255,255,0.5)', fontSize: 14 }}>ChessKon is an independent project and is not officially affiliated with Lichess, Chess.com, or the Stockfish development team.</p>
                 </div>
-              </section>
-
-              {/* Beyond the Openings */}
-              <section>
-                <h2 style={{ fontSize: 24, fontWeight: 700, color: '#ffffff', marginBottom: 16 }}>
-                  Beyond the Openings
-                </h2>
-                <div style={{ fontSize: 16, lineHeight: '26px', color: 'rgba(255,255,255,0.6)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <p>
-                    While our opening trainer is the core of Chesskon, we built a complete ecosystem to help you level up every aspect of your game:
-                  </p>
-                  <ul style={{ listStyleType: 'disc', paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <li>
-                      <strong style={{ color: '#fff' }}>World-Class Game Analysis:</strong> Drop in your PGNs and analyze your games using the immense calculating power of Stockfish 18. Find your blunders, discover missed brilliancies, and understand the engine's top evaluations.
-                    </li>
-                    <li>
-                      <strong style={{ color: '#fff' }}>Tactics & Puzzles:</strong> Sharpen your board vision and calculation skills on our dedicated puzzle page, designed to train your tactical eye for those critical middle-game moments.
-                    </li>
-                  </ul>
-                </div>
-              </section>
-
-              {/* Our Mission */}
-              <section
-                style={{
-                  padding: 32,
-                  borderRadius: 16,
-                  backgroundColor: 'rgba(218,185,255,0.05)',
-                  border: '1px solid rgba(218,185,255,0.1)',
-                  marginTop: 16,
-                }}
-              >
-                <h2 style={{ fontSize: 24, fontWeight: 700, color: '#dab9ff', marginBottom: 16 }}>
-                  Our Mission
-                </h2>
-                <p style={{ fontSize: 16, lineHeight: '26px', color: 'rgba(255,255,255,0.8)', marginBottom: 16 }}>
-                  Chesskon.com was built by chess enthusiasts, for chess enthusiasts. Our mission is simple: provide the absolute best, fastest, and most accessible chess training tools on the web, completely free of charge.
-                </p>
-                <p style={{ fontSize: 18, fontWeight: 700, color: '#ffffff', textAlign: 'center', marginTop: 24 }}>
-                  No sign-ups. No subscriptions. Just pure chess.
-                </p>
-              </section>
+              </PolicySection>
 
             </div>
           </div>

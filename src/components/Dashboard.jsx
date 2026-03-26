@@ -54,16 +54,16 @@ const GlassCard = ({ children, className = '', style = {}, glowPositions = ['top
       }}
     />
     {glowPositions.includes('top-left') && (
-      <div className="absolute" style={{ top: -30, left: -30, width: 200, height: 200, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none', willChange: 'transform' }} />
+      <div className="absolute" style={{ top: -30, left: -30, width: 200, height: 200, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none' }} />
     )}
     {glowPositions.includes('top-right') && (
-      <div className="absolute" style={{ top: -20, right: -20, width: 160, height: 160, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none', willChange: 'transform' }} />
+      <div className="absolute" style={{ top: -20, right: -20, width: 160, height: 160, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none' }} />
     )}
     {glowPositions.includes('bottom-left') && (
-      <div className="absolute" style={{ bottom: -20, left: -20, width: 160, height: 160, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none', willChange: 'transform' }} />
+      <div className="absolute" style={{ bottom: -20, left: -20, width: 160, height: 160, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none' }} />
     )}
     {glowPositions.includes('bottom-right') && (
-      <div className="absolute" style={{ bottom: -30, right: -30, width: 200, height: 200, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none', willChange: 'transform' }} />
+      <div className="absolute" style={{ bottom: -30, right: -30, width: 200, height: 200, backgroundColor: 'var(--glow-purple)', filter: 'blur(100px)', pointerEvents: 'none' }} />
     )}
     {children}
   </div>
@@ -95,58 +95,58 @@ const Dashboard = () => {
   const [activeSource, setActiveSource] = useState('chess.com');
 
   const displayCourses = React.useMemo(() => {
-      let recent = [];
-      try {
-          const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
-          const interacted = ALL_COURSES.map(c => {
-              const pData = data[c.id];
-              if (pData) {
-                  const completedLines = pData.completedLines || [];
-                  const uniqueCompleted = new Set(completedLines).size;
-                  return {
-                      ...c,
-                      courseId: c.id,
-                      name: c.title,
-                      totalLines: c.linesTotal,
-                      coveragePercent: Math.round(Math.min((uniqueCompleted / c.linesTotal) * 100, 100)),
-                      boardOrientation: c.color,
-                      cta: uniqueCompleted > 0 ? `Continue mastering the ${c.title}` : `Ready to master the ${c.title}?`,
-                      ctaSub: uniqueCompleted > 0 ? `Pick up where you left off.` : `Learn the first line and start playing it.`,
-                      hasPrimaryButton: true,
-                      lastInteracted: pData.lastInteracted || 0
-                  };
-              }
-              return null;
-          }).filter(Boolean);
-          
-          interacted.sort((a,b) => b.lastInteracted - a.lastInteracted);
-          recent = interacted;
-      } catch(e) {}
-      
-      const defaults = [
-          ALL_COURSES.find(c => c.id === 'italian'),
-          ALL_COURSES.find(c => c.id === 'qgd'),
-          ALL_COURSES.find(c => c.id === 'caro-kann'),
-          ALL_COURSES.find(c => c.id === 'sicilian')
-      ].filter(Boolean).map((c, i) => ({
-          ...c,
-          courseId: c.id,
-          name: c.title,
-          totalLines: c.linesTotal,
-          coveragePercent: 0,
-          boardOrientation: c.color,
-          cta: `Ready to master the ${c.title}?`,
-          ctaSub: `Learn the first line and start playing it.`,
-          hasPrimaryButton: i === 0
-      }));
-      
-      const combined = [...recent];
-      for (const d of defaults) {
-          if (!combined.find(c => c.courseId === d.courseId)) {
-              combined.push(d);
-          }
+    let recent = [];
+    try {
+      const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
+      const interacted = ALL_COURSES.map(c => {
+        const pData = data[c.id];
+        if (pData) {
+          const completedLines = pData.completedLines || [];
+          const uniqueCompleted = new Set(completedLines).size;
+          return {
+            ...c,
+            courseId: c.id,
+            name: c.title,
+            totalLines: c.linesTotal,
+            coveragePercent: Math.round(Math.min((uniqueCompleted / c.linesTotal) * 100, 100)),
+            boardOrientation: c.color,
+            cta: uniqueCompleted > 0 ? `Continue mastering the ${c.title}` : `Ready to master the ${c.title}?`,
+            ctaSub: uniqueCompleted > 0 ? `Pick up where you left off.` : `Learn the first line and start playing it.`,
+            hasPrimaryButton: true,
+            lastInteracted: pData.lastInteracted || 0
+          };
+        }
+        return null;
+      }).filter(Boolean);
+
+      interacted.sort((a, b) => b.lastInteracted - a.lastInteracted);
+      recent = interacted;
+    } catch (e) { }
+
+    const defaults = [
+      ALL_COURSES.find(c => c.id === 'italian'),
+      ALL_COURSES.find(c => c.id === 'qgd'),
+      ALL_COURSES.find(c => c.id === 'caro-kann'),
+      ALL_COURSES.find(c => c.id === 'sicilian')
+    ].filter(Boolean).map((c, i) => ({
+      ...c,
+      courseId: c.id,
+      name: c.title,
+      totalLines: c.linesTotal,
+      coveragePercent: 0,
+      boardOrientation: c.color,
+      cta: `Ready to master the ${c.title}?`,
+      ctaSub: `Learn the first line and start playing it.`,
+      hasPrimaryButton: i === 0
+    }));
+
+    const combined = [...recent];
+    for (const d of defaults) {
+      if (!combined.find(c => c.courseId === d.courseId)) {
+        combined.push(d);
       }
-      return combined.slice(0, 4);
+    }
+    return combined.slice(0, 4);
   }, []);
 
   // Settings State
@@ -608,13 +608,13 @@ const Dashboard = () => {
                           </p>
                         </div>
                         <GlassPill
-                          className="flex flex-col items-end shrink-0"
-                          style={{ padding: '9px 17px 7px', gap: 8, borderRadius: 16 }}
+                          className="flex flex-col items-center justify-center shrink-0"
+                          style={{ width: 64, height: 62, gap: 2, borderRadius: 14 }}
                         >
-                          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: 'rgba(255,255,255,0.7)' }}>
-                            TOTAL LINES
+                          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 11, lineHeight: '12px', fontWeight: 800, color: '#525252ff', letterSpacing: '0.05em' }}>
+                            LINES
                           </span>
-                          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 24, lineHeight: '32px', fontWeight: 600, color: '#fff' }}>
+                          <span style={{ fontFamily: 'var(--font-heading)', fontSize: 24, lineHeight: '24px', fontWeight: 800, color: '#fff' }}>
                             {course.totalLines}
                           </span>
                         </GlassPill>
@@ -764,7 +764,7 @@ const Dashboard = () => {
               Everything you need to know about Chesskon and how it can help you master the game.
             </p>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-[1000px] w-full mx-auto">
             <div className="bg-[#1b1c1d] border border-white/10 p-6 rounded-2xl flex flex-col gap-3">
               <h3 className="text-[#dab9ff] font-bold text-lg font-heading">Is Chesskon really 100% free?</h3>

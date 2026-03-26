@@ -1,0 +1,1141 @@
+================================================================================
+     CHESS GAME ANALYZER — SPECIFICATION MANUAL
+     A Code-Free Blueprint for Building Your Own System
+================================================================================
+
+
+TABLE OF CONTENTS
+
+  Section  1 — System Purpose and Scope
+  Section  2 — Game Loading and Input Handling
+  Section  3 — Game Representation and Data Structures
+  Section  4 — The Evaluation Engine: Architecture and Lifecycle
+  Section  5 — The Lichess Cloud Evaluation Service
+  Section  6 — The Local WebAssembly Stockfish Engine
+  Section  7 — The UCI Protocol: How You Talk to Chess Engines
+  Section  8 — The Worker Pool: Parallelism and Job Scheduling
+  Section  9 — Parsing Engine Output into Structured Evaluations
+  Section 10 — Win Percentage Conversion: The Core Mathematical Model
+  Section 11 — Move Classification System
+  Section 12 — Accuracy Computation
+  Section 13 — Elo Estimation from Game Performance
+  Section 14 — User Experience: Progress Reporting and Streaming
+  Section 15 — Performance Optimizations: Why It Is Fast
+  Section 16 — Configuration and Default Settings
+  Section 17 — Full System Flow: End to End
+  Section 18 — Mathematical Reference Sheet
+
+
+================================================================================
+SECTION 1 — SYSTEM PURPOSE AND SCOPE
+================================================================================
+
+The system is a browser-based chess game analyzer. The user provides a chess
+game (via PGN text, a Chess.com username, or a Lichess username), and the
+system performs a full computer analysis of every position in the game. The
+output includes:
+
+  • A per-position evaluation score (in centipawns and win percentage).
+  • Multiple alternative lines (principal variations) for every position.
+  • A human-readable classification label for every move (e.g., "Blunder",
+    "Best", "Splendid").
+  • An overall accuracy percentage for each player.
+  • An estimated Elo rating for each player based on their performance.
+
+Everything runs inside the user's browser. There is no backend server doing
+computation. The only network calls are to optional external APIs for data
+retrieval (Lichess cloud evaluations, game import from Chess.com/Lichess).
+
+
+================================================================================
+SECTION 2 — GAME LOADING AND INPUT HANDLING
+================================================================================
+
+The system supports three input methods:
+
+
+2.1 — Raw PGN Input
+----------------------------------------------------------------------
+The user pastes or uploads a PGN (Portable Game Notation) string. This is
+the standard text format for recording chess games. Example:
+
+  [Event "Casual Game"]
+  [White "Alice"]
+  [Black "Bob"]
+  1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 ...
+
+The PGN is passed into a chess rules library which validates all the moves and
+reconstructs the full board state at every point in the game.
+
+
+2.2 — Lichess Username
+----------------------------------------------------------------------
+When a Lichess username is provided, the system calls the Lichess public API
+to fetch the user's 50 most recent games:
+
+  Endpoint: GET https://lichess.org/api/games/user/{username}
+  Parameters: max=50, pgnInJson=true, sort=dateDesc, clocks=true
+  Response format: Newline-delimited JSON (each line is a game object)
+
+Each returned game includes:
+  • Player names, ratings, and titles
+  • PGN string of the game
+  • Time control, game result, creation date
+
+The user selects one game from the list to analyze.
+
+
+2.3 — Chess.com Username
+----------------------------------------------------------------------
+For Chess.com, the system calls the Chess.com public API:
+
+  Endpoint: GET https://api.chess.com/pub/player/{username}/games/{year}/{month}
+
+It fetches the current month's games. If fewer than 50 games are found,
+it also fetches the previous month and combines the results. Games are
+sorted by end time (most recent first) and capped at 50.
+
+Each returned game includes:
+  • Player names, ratings, and titles
+  • PGN string
+  • Time control (parsed from seconds into human-readable format like
+    "10m+5" or "3m")
+  • Game result (extracted from the PGN Result header)
+
+
+================================================================================
+SECTION 3 — GAME REPRESENTATION AND DATA STRUCTURES
+================================================================================
+
+Before analysis begins, the loaded PGN is converted into two flat lists:
+
+
+3.1 — FEN List
+----------------------------------------------------------------------
+FEN (Forsyth–Edwards Notation) is a compact string representing a complete
+chess board state: piece positions, whose turn it is, castling rights,
+en passant square, halfmove clock, and fullmove number.
+
+For a game with N half-moves (plies), the system generates N+1 FENs:
+  • FEN[0] = position BEFORE move 1 (the starting position)
+  • FEN[1] = position AFTER move 1 / BEFORE move 2
+  • ...
+  • FEN[N] = position AFTER the last move (the final position)
+
+
+3.2 — UCI Move List
+----------------------------------------------------------------------
+UCI (Universal Chess Interface) format represents moves as the start and
+end squares concatenated, e.g., "e2e4" (pawn from e2 to e4). For pawn
+promotions, a fifth character indicates the piece: "e7e8q" (promote to queen).
+
+This list has exactly N entries, one per half-move.
+
+
+3.3 — Terminal Position Detection
+----------------------------------------------------------------------
+Before sending any position to an engine, the system checks:
+
+  Checkmate: A chess rules library is used to detect if a position is checkmate.
+  If yes, a fixed evaluation is assigned instantly:
+    • White is checkmated → mate score of -1
+    • Black is checkmated → mate score of +1
+  No engine evaluation is performed.
+
+  Stalemate: Similarly detected, and assigned a fixed centipawn score of 0.
+
+
+================================================================================
+SECTION 4 — THE EVALUATION ENGINE: ARCHITECTURE AND LIFECYCLE
+================================================================================
+
+The evaluation engine is a wrapper object that orchestrates the whole analysis.
+Its responsibilities are:
+
+  • Creating and managing one or more chess engine worker threads.
+  • Sending UCI commands to the engines and collecting their output.
+  • Routing positions to the fastest available evaluation source.
+  • Providing settings management (search depth, number of lines, number
+    of workers).
+
+Lifecycle:
+  1. Creation: A factory method instantiates the engine, creates the first
+     worker thread, initializes it with the UCI handshake, and marks the
+     engine as ready.
+  2. Analysis: The evaluateGame() method is called with the FEN list, UCI
+     moves, desired depth, and a progress callback.
+  3. Shutdown: The shutdown() method terminates all workers, clears the job
+     queue, and marks the engine as not ready.
+
+
+================================================================================
+SECTION 5 — THE LICHESS CLOUD EVALUATION SERVICE
+================================================================================
+
+5.1 — What It Is
+----------------------------------------------------------------------
+Lichess maintains a massive database of pre-computed Stockfish evaluations
+from the millions of games played on their platform. These evaluations are
+available for free via a public API.
+
+  Endpoint: GET https://lichess.org/api/cloud-eval
+  Parameters:
+    • fen — the board position to look up
+    • multiPv — number of principal variations to return (e.g., 3)
+
+The response contains:
+  • depth — how many half-moves deep the evaluation was computed
+  • pvs — an array of best lines, each with:
+    • moves — the sequence of best moves in UCI format
+    • cp — centipawn score (100 centipawns = 1 pawn advantage)
+    • mate — mate-in-N score (if applicable, instead of cp)
+
+
+5.2 — When It Is Used
+----------------------------------------------------------------------
+A cloud lookup is attempted for every position BEFORE invoking the local
+engine. The lookup is considered successful (a "cache hit") when BOTH of
+these conditions are met:
+
+  1. The number of lines returned is at least as many as the requested
+     MultiPV (e.g., if you asked for 3 lines, at least 3 were returned).
+  2. The depth of the top line is greater than or equal to the requested
+     analysis depth (e.g., if you want depth 14, the result must be at
+     least depth 14).
+
+If both conditions are met, the cloud result is used directly. The local
+engine is never invoked for that position.
+
+
+5.3 — The 200-Millisecond Timeout
+----------------------------------------------------------------------
+The network request is configured with a hard timeout of 200 milliseconds.
+If the API does not respond within this window, the request is silently
+aborted and treated as a cache miss. This prevents slow network conditions
+from blocking the analysis; the local engine takes over immediately.
+
+
+5.4 — Score Normalization
+----------------------------------------------------------------------
+Lichess returns scores from the perspective of the side to move. Before
+storing the result, the system normalizes all scores to be from white's
+perspective:
+  • If black is to move, centipawn and mate scores are negated.
+This ensures consistency with the rest of the pipeline, which always uses
+white-relative scoring.
+
+
+================================================================================
+SECTION 6 — THE LOCAL WEBASSEMBLY STOCKFISH ENGINE
+================================================================================
+
+6.1 — How It Works
+----------------------------------------------------------------------
+Stockfish (the world's strongest open-source chess engine) has been compiled
+from C++ into WebAssembly (WASM), a binary instruction format that runs in
+web browsers at near-native speed.
+
+The WASM binary is loaded inside a Web Worker, which is a browser feature
+for running scripts in a background thread. This keeps the engine's heavy
+computation completely separated from the user interface thread, so the
+browser remains responsive during analysis.
+
+
+6.2 — Engine Variants
+----------------------------------------------------------------------
+The system supports multiple versions of Stockfish, ordered by strength:
+
+  • Stockfish 17 — The latest and strongest. Requires WebAssembly support.
+  • Stockfish 16.1 — Strong fallback. Requires WebAssembly support.
+  • Stockfish 16 — Available with or without NNUE (neural network eval).
+    Multi-thread or single-thread variants depending on browser support.
+  • Stockfish 11 — Classical (non-neural) evaluation. Most compatible
+    fallback for older browsers.
+
+
+6.3 — Feature Detection
+----------------------------------------------------------------------
+Before selecting an engine variant, the system checks two browser capabilities:
+
+  WebAssembly Support:
+    The browser must support the WebAssembly standard. This is verified by
+    attempting to validate a minimal WASM magic-number byte sequence.
+
+  Multi-Threading Support:
+    Multi-threaded WASM engines require SharedArrayBuffer. This feature is
+    only available when the page is served with specific HTTP security
+    headers (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy).
+    Additionally, multi-threading is explicitly disabled on iOS devices
+    because Safari's implementation is unreliable.
+
+If multi-threading is supported → the multi-threaded engine binary is loaded.
+If not → the single-threaded variant is used (slower but universally compatible).
+
+
+6.4 — NNUE (Neural Network) Evaluation
+----------------------------------------------------------------------
+NNUE is Stockfish's neural network evaluation function. It produces much
+stronger positional assessments than the classical handcrafted evaluation.
+When NNUE is enabled, a separate UCI option is set during engine
+initialization: "Use NNUE = true". The NNUE weights file is bundled with
+the WASM binary.
+
+
+================================================================================
+SECTION 7 — THE UCI PROTOCOL: HOW YOU TALK TO CHESS ENGINES
+================================================================================
+
+UCI (Universal Chess Interface) is a standardized text-based protocol for
+communicating with chess engines. All interaction is via string messages.
+
+
+7.1 — Initialization Handshake
+----------------------------------------------------------------------
+When a new engine worker is created, the following sequence occurs:
+
+  Step 1: Send "uci". Wait until the engine responds with "uciok".
+          This tells the engine to enter UCI mode.
+
+  Step 2: Send "setoption name MultiPV value N" (where N is the number
+          of lines to analyze, e.g., 3). Then send "isready". Wait for
+          "readyok".
+
+  Step 3: (Optional) Send engine-specific options, e.g., "setoption name
+          Use NNUE value true". Then "isready" / "readyok".
+
+  Step 4: Send "ucinewgame" then "isready". Wait for "readyok".
+          This tells the engine a new game is starting, clearing any
+          internal hash tables.
+
+
+7.2 — Evaluating a Position
+----------------------------------------------------------------------
+To evaluate a position:
+
+  1. Send: "position fen <FEN string>"
+     This tells the engine what board position to analyze.
+
+  2. Send: "go depth <N>"
+     This tells the engine to search to depth N half-moves.
+
+The engine then begins computing and emits a stream of "info" lines:
+
+  "info depth 12 multipv 1 score cp 45 pv e2e4 e7e5 g1f3 b8c6 ..."
+  "info depth 12 multipv 2 score cp -10 pv d2d4 d7d5 ..."
+  "info depth 13 multipv 1 score cp 42 pv e2e4 ..."
+  ...
+
+Each "info" line reports the current best evaluation at a given depth and
+principal variation number.
+
+When the search is complete, the engine sends:
+  "bestmove e2e4 ponder e7e5"
+
+The system waits for this "bestmove" line to know the evaluation is done.
+
+
+7.3 — Key UCI Properties
+----------------------------------------------------------------------
+Each "info" line contains these space-separated key-value pairs:
+
+  depth N       — how many half-moves deep this result was computed
+  multipv N     — which line this is (1 = best, 2 = second best, etc.)
+  score cp N    — centipawn evaluation (positive = advantage for side to move)
+  score mate N  — forced mate in N moves (positive = side to move delivers mate)
+  pv ...        — the principal variation, a sequence of UCI moves
+
+
+7.4 — Other UCI Commands Used
+----------------------------------------------------------------------
+  "stop"     — immediately stop the current search
+  "isready"  — ask the engine if it is ready; it responds with "readyok"
+  "quit"     — shut down the engine process
+  "setoption name X value Y" — change an engine setting
+
+
+7.5 — Castling Move Normalization
+----------------------------------------------------------------------
+Different Stockfish versions use different UCI notations for castling:
+  • Some use king-to-rook notation: e1h1 (white kingside castle)
+  • The standard is king-to-destination: e1g1
+
+The system detects castling moves by checking if the move starts on
+e1/e8 and goes to the rook's square (a1/h1/a8/h8), and whether the
+FEN's castling rights permit that castle. If so, the move is rewritten
+to the standard destination squares:
+  e1h1 → e1g1 (white kingside)
+  e1a1 → e1c1 (white queenside)
+  e8h8 → e8g8 (black kingside)
+  e8a8 → e8c8 (black queenside)
+
+
+================================================================================
+SECTION 8 — THE WORKER POOL: PARALLELISM AND JOB SCHEDULING
+================================================================================
+
+8.1 — Pool Architecture
+----------------------------------------------------------------------
+The engine maintains an array of worker threads ("the pool"). Each worker
+is an independent Stockfish instance running in its own Web Worker.
+
+Each worker has a readiness flag:
+  • Ready (idle) — can accept a new evaluation job immediately.
+  • Busy — currently processing a position.
+
+
+8.2 — Job Dispatch: Acquire and Release
+----------------------------------------------------------------------
+When a new position needs evaluation:
+
+  1. The dispatcher scans the pool for an idle worker.
+  2. If one is found: mark it as busy, send the UCI commands, wait for
+     the result, then release the worker.
+  3. If ALL workers are busy: create a pending job object and place it
+     in a first-in-first-out queue. The pending job's result is a
+     promise that remains unresolved until a worker frees up.
+
+When a worker finishes its current job (the "release" step):
+  1. Check if the job queue has pending work.
+  2. If yes: immediately start the next queued job on this worker
+     (no idle time between jobs).
+  3. If no: mark the worker as idle.
+
+This creates a tight, non-blocking pipeline with zero worker downtime.
+
+
+8.3 — Dynamic Worker Count
+----------------------------------------------------------------------
+The number of workers can be adjusted during the analysis. The system
+provides a function to calculate the recommended number of workers based
+on three hardware constraints:
+
+  From CPU threads:
+    Take the browser-reported number of logical processors (hardwareConcurrency).
+    Recommended = max of:
+      • 1
+      • hardwareConcurrency minus 4 (leave 4 threads for browser/OS)
+      • two-thirds of hardwareConcurrency
+
+  From device memory:
+    If the browser reports device memory (in gigabytes):
+      Recommended = max(1, round(deviceMemory))
+    If not reported: assume 4.
+
+  From device type:
+    • iOS devices: cap at 2 workers
+    • Other mobile devices: cap at 4 workers
+    • Desktop: cap at 8 workers
+
+  Final recommendation = the minimum of all three values.
+
+Adding workers: New Stockfish instances are created, initialized with
+the same settings, and added to the pool.
+
+Removing workers: Excess workers receive the "quit" command and are
+terminated.
+
+
+================================================================================
+SECTION 9 — PARSING ENGINE OUTPUT INTO STRUCTURED EVALUATIONS
+================================================================================
+
+After the engine emits all its output lines (collected as an array of strings),
+the parser converts them into a structured evaluation object.
+
+
+9.1 — Parsing Steps
+----------------------------------------------------------------------
+
+  Step 1: Iterate every output line.
+
+  Step 2: For lines starting with "bestmove":
+    Extract the best move (the token after "bestmove").
+
+  Step 3: For lines starting with "info":
+    Extract the following properties by finding their tokens:
+      • multipv — which principal variation number
+      • depth — how deep this line was searched
+      • cp — centipawn score (if present)
+      • mate — mate-in-N score (if present)
+      • pv — the sequence of moves (all tokens after "pv" to end of line)
+
+    Store each line in a dictionary keyed by multipv number. If a new
+    info line has a DEEPER search than the previously stored line for
+    the same multipv, replace it. Otherwise discard it. This ensures only
+    the deepest result per line is kept (since the engine emits updates
+    at every depth during iterative deepening).
+
+  Step 4: Sort the lines by evaluation quality:
+    • Positive mates beat everything (closer mates rank higher)
+    • Negative mates are worst (i.e., being checkmated)
+    • Between non-mate scores, higher centipawn values rank higher
+
+  Step 5: Normalize to white's perspective:
+    If it is black's turn in the position, negate all cp and mate values.
+    After this step, a positive score always means white is better,
+    regardless of whose move it is.
+
+
+9.2 — Output Data Structure
+----------------------------------------------------------------------
+  Position Evaluation:
+    • bestMove — the engine's recommended move (UCI format)
+    • lines — an array of line evaluations (one per principal variation)
+
+  Line Evaluation:
+    • pv — ordered sequence of UCI moves (the "best play" continuation)
+    • cp — centipawn score (optional; absent if mate is present)
+    • mate — mate-in-N score (optional; absent if cp is present)
+    • depth — how many half-moves deep this line was searched
+    • multiPv — which line number this is (1 = best, 2 = second best, ...)
+
+
+================================================================================
+SECTION 10 — WIN PERCENTAGE CONVERSION: THE CORE MATHEMATICAL MODEL
+================================================================================
+
+All classification and accuracy calculations are performed in "win percentage"
+space rather than raw centipawns. This is essential because centipawns are
+not linearly meaningful: +50 cp in a balanced position is significant, but
++50 cp in a position already at +800 cp is negligible.
+
+
+10.1 — Centipawn to Win Percentage (Logistic/Sigmoid Model)
+----------------------------------------------------------------------
+The conversion uses a logistic curve, sourced from the Lichess open-source
+codebase:
+
+  Input:
+    cp_raw — the centipawn evaluation (from white's perspective)
+
+  Step 1: Clamp the centipawn value to the range [-1000, +1000].
+    cp = clamp(cp_raw, -1000, 1000)
+
+  Step 2: Compute the win chances using a sigmoid function:
+    MULTIPLIER = -0.00368208
+    winChances = 2 / (1 + e^(MULTIPLIER × cp)) − 1
+
+  Step 3: Convert to percentage:
+    winPercentage = 50 + 50 × winChances
+
+  Result: a value between 0 and 100, where:
+    •  0% = black is completely winning
+    • 50% = the position is equal
+    • 100% = white is completely winning
+
+  The MULTIPLIER constant was empirically calibrated by the Lichess team
+  to match the observed win rates of human players at various evaluation
+  differences.
+
+
+10.2 — Mate Scores to Win Percentage
+----------------------------------------------------------------------
+  If the evaluation is a forced mate:
+    • Positive mate (the current player is delivering checkmate) → 100%
+    • Negative mate (the current player is being checkmated) → 0%
+
+  There is no gradient; mate is binary.
+
+
+10.3 — Example Values
+----------------------------------------------------------------------
+    cp = 0      → winPct = 50.00%
+    cp = +100   → winPct ≈ 58.5%
+    cp = +200   → winPct ≈ 66.0%
+    cp = +500   → winPct ≈ 84.0%
+    cp = +1000  → winPct ≈ 97.0%
+    cp = -300   → winPct ≈ 27.0%
+
+
+================================================================================
+SECTION 11 — MOVE CLASSIFICATION SYSTEM
+================================================================================
+
+After all positions are evaluated, each move in the game is assigned one of
+ten classification labels. The classifier processes moves sequentially and
+assigns the first matching label from a priority-ordered list.
+
+
+11.1 — Classification Labels (Priority Order)
+----------------------------------------------------------------------
+
+  1. OPENING
+     Match condition: The current position's piece-placement part of the
+     FEN exactly matches an entry in a built-in openings database.
+
+     The openings database is a predefined list of well-known chess openings,
+     each stored as a FEN fragment and a human-readable name (e.g., "Sicilian
+     Defense", "Queen's Gambit"). If the position matches, the move is
+     labeled "Opening" and the opening name is recorded.
+
+  2. FORCED
+     Match condition: The PREVIOUS position had only one principal variation
+     line (meaning there was only one legal continuation that the engine
+     analyzed, or all alternatives were equivalent).
+
+     The player had no meaningful choice, so the move is labeled "Forced"
+     regardless of its quality.
+
+  3. SPLENDID
+     Match condition (ALL must be true):
+       a. The moving player's win percentage did not decrease by more than
+          2 percentage points (the move was at least okay quality).
+       b. The move involved a piece sacrifice.
+       c. The position is NOT already losing for the moving player.
+       d. The alternative line was NOT already completely winning (>97%
+          or <3% depending on color).
+
+     A "Splendid" move is a sacrifice that works — a materially losing
+     move that maintains or improves the position evaluation. This is
+     the rarest and most prestigious classification.
+
+     Sacrifice detection:
+       The system simulates the played move followed by the engine's best
+       response sequence. It tracks which pieces each side captures,
+       cancels out equal exchanges (e.g., knight takes knight), and checks
+       if the moving player ends up with a material deficit. If so, the
+       move is classified as a sacrifice.
+
+  4. PERFECT
+     Match condition (ALL must be true):
+       a. Win percentage did not decrease by more than 2 percentage points.
+       b. The move is NOT a simple recapture (where the previous move
+          captured a piece on the same square).
+       c. The position is NOT losing AND the alternative is NOT trivially
+          winning.
+       d. At least one of:
+          i. The move CHANGED THE GAME OUTCOME — meaning win percentage
+             crossed the 50% threshold in the moving player's favor by
+             more than 10 percentage points. This detects moves that turned
+             a losing position into a winning one (or vice versa from the
+             opponent's perspective).
+          ii. The move was THE ONLY GOOD MOVE — meaning the played line's
+              win percentage exceeds the next-best alternative line by more
+              than 10 percentage points. Every other option was significantly
+              worse.
+
+     "Perfect" represents a critical move that was uniquely correct in a
+     complex situation.
+
+  5. BEST
+     Match condition: The played move matches the engine's recommended
+     best move for that position.
+
+     The simplest classification — you played exactly what the engine
+     thought was optimal.
+
+  6. EXCELLENT
+     The residual category for good moves. Assigned when the win percentage
+     change is no worse than −2 percentage points for the moving player,
+     but the move didn't meet the criteria for Splendid, Perfect, or Best.
+
+  7. OKAY
+     Win percentage decreased by between 2 and 5 percentage points. A
+     slightly suboptimal move — not technically an error but there was
+     a noticeably better option.
+
+  8. INACCURACY
+     Win percentage decreased by between 5 and 10 percentage points.
+     A meaningful slip that gave the opponent an improved position.
+
+  9. MISTAKE
+     Win percentage decreased by between 10 and 20 percentage points.
+     A significant error that may have changed the evaluation of the game.
+
+  10. BLUNDER
+      Win percentage decreased by more than 20 percentage points.
+      A catastrophic error. Often means a piece was left hanging or a
+      tactical sequence was missed.
+
+
+11.2 — Win Percentage Difference Formula
+----------------------------------------------------------------------
+  winPercentageDiff = (newWinPct − oldWinPct) × directionMultiplier
+
+  Where:
+    newWinPct = the win percentage of the CURRENT position (after the move)
+    oldWinPct = the win percentage of the PREVIOUS position (before the move)
+    directionMultiplier = +1 if it's white's move, −1 if it's black's move
+
+  This ensures the diff is always from the moving player's perspective:
+    Positive diff = the mover improved their position
+    Negative diff = the mover worsened their position
+
+
+11.3 — Threshold Summary
+----------------------------------------------------------------------
+  winPercentageDiff >= -2   → Excellent (or better if other criteria met)
+  -5  <= diff < -2          → Okay
+  -10 <= diff < -5          → Inaccuracy
+  -20 <= diff < -10         → Mistake
+  diff < -20                → Blunder
+
+
+================================================================================
+SECTION 12 — ACCURACY COMPUTATION
+================================================================================
+
+Accuracy is a single number [0–100] representing how well a player performed
+across the entire game. An accuracy of 100 means every move was perfect.
+
+
+12.1 — Per-Move Accuracy (from Lichess's formula)
+----------------------------------------------------------------------
+For each move, compute how much win percentage the moving player lost:
+
+  If it is white's move:
+    winDiff = max(0, previousWinPct − currentWinPct)
+  If it is black's move:
+    winDiff = max(0, currentWinPct − previousWinPct)
+
+  (This captures only LOSSES. If the player gained win percentage, winDiff = 0.)
+
+Then compute the raw accuracy for this move:
+
+  rawAccuracy = 103.1668100711649 × e^(−0.04354415386753951 × winDiff) − 3.166924740191411
+
+  moveAccuracy = clamp(rawAccuracy + 1, 0, 100)
+
+This is an exponential decay formula. When winDiff = 0, accuracy ≈ 100.
+As winDiff increases, accuracy drops sharply. A winDiff of 50 (losing half
+your winning chances) gives an accuracy around 11.
+
+The constants were empirically calibrated by the Lichess team.
+
+
+12.2 — Weighting: Not All Moves Are Equal
+----------------------------------------------------------------------
+Moves in positions with high volatility (sharp, tactical, contested
+positions) are weighted more heavily than moves in lopsided positions
+where accuracy barely matters.
+
+The weight for each move is computed using a sliding window:
+
+  1. Calculate the window size:
+       windowSize = clamp(ceil(totalMoves / 10), 2, 8)
+
+  2. For each move, take a window of adjacent positions' win percentages
+     (centered on the current move, using the computed windowSize).
+
+  3. Compute the standard deviation of win percentages within that window.
+
+  4. Clamp the standard deviation to the range [0.5, 12]. This is the weight.
+
+High standard deviation = the position was volatile (evaluation swinging back
+and forth) = the move mattered more.
+Low standard deviation = the position was stable = the move mattered less.
+
+
+12.3 — Combining Into a Player Score
+----------------------------------------------------------------------
+For each player, collect their moves (white = even indices, black = odd indices):
+
+  1. Weighted Mean:
+       Sum of (moveAccuracy × weight) / Sum of weights
+     This gives more influence to moves in critical positions.
+
+  2. Harmonic Mean:
+       N / Sum of (1 / max(moveAccuracy, 10))
+     The harmonic mean penalizes outlier bad moves much more severely
+     than the arithmetic mean. A single blunder drags the score down
+     significantly. Individual accuracies are floored at 10 to prevent
+     division by zero.
+
+  3. Final Player Accuracy:
+       (weightedMean + harmonicMean) / 2
+
+The blend ensures that:
+  • Critical positions are prioritized (via weighting)
+  • Single catastrophic moves are penalized (via harmonic mean)
+  • A string of good moves cannot fully mask one terrible move
+
+
+================================================================================
+SECTION 13 — ELO ESTIMATION FROM GAME PERFORMANCE
+================================================================================
+
+The system estimates each player's Elo rating based on how accurately they
+played in this specific game.
+
+
+13.1 — Average Centipawn Loss (ACPL)
+----------------------------------------------------------------------
+ACPL measures the average number of centipawns a player lost per move
+compared to the engine's evaluation.
+
+For each move:
+  • Look at the centipawn evaluation before and after the move.
+  • If the moving player's position got WORSE, the loss is the difference.
+  • If the position stayed the same or improved, the loss is 0.
+  • Individual losses are capped at 1000 centipawns to prevent endgame
+    positions with extreme evaluations from skewing the average.
+
+  For white (moves at even indices):
+    whiteCPL += (cpBefore > cpAfter) ? min(cpBefore - cpAfter, 1000) : 0
+
+  For black (moves at odd indices):
+    blackCPL += (cpAfter > cpBefore) ? min(cpAfter - cpBefore, 1000) : 0
+
+  Average ACPL = total CPL / number of moves by that player
+
+
+13.2 — Base Elo from ACPL
+----------------------------------------------------------------------
+Formula (sourced from Lichess community analysis):
+
+  estimatedElo = 3100 × e^(−0.01 × averageCPL)
+
+This maps:
+  ACPL = 0   → Elo 3100 (perfect play, engine-level)
+  ACPL = 10  → Elo ≈ 2806
+  ACPL = 25  → Elo ≈ 2409
+  ACPL = 50  → Elo ≈ 1878
+  ACPL = 100 → Elo ≈ 1137
+  ACPL = 200 → Elo ≈ 417
+
+
+13.3 — Anchoring to Known Rating
+----------------------------------------------------------------------
+If the player's actual rating is known (from the PGN headers or fetched
+from Chess.com/Lichess):
+
+  1. Compute the expected ACPL for someone of that rating:
+       expectedACPL = −100 × ln(min(rating, 3100) / 3100)
+
+  2. Compute the difference between actual game ACPL and expected ACPL:
+       cplDiff = gameACPL − expectedACPL
+
+  3. If cplDiff > 0 (player played WORSE than expected):
+       estimatedElo = rating × e^(−0.005 × cplDiff)
+     The estimate is pulled below their actual rating.
+
+  4. If cplDiff < 0 (player played BETTER than expected):
+       estimatedElo = rating / e^(0.005 × |cplDiff|)
+     The estimate is pushed above their actual rating.
+
+  5. If cplDiff = 0: the base Elo from ACPL is used directly.
+
+This anchoring ensures that a 2000-rated player who plays an average game
+gets an estimated Elo close to 2000, rather than whatever the raw ACPL
+formula would produce. The adjustment is exponential, meaning large
+performance deviations produce proportionally larger Elo adjustments.
+
+
+================================================================================
+SECTION 14 — USER EXPERIENCE: PROGRESS REPORTING AND STREAMING
+================================================================================
+
+14.1 — Progress Bar for Full Game Analysis
+----------------------------------------------------------------------
+During full game analysis (evaluateGame), a progress callback is invoked
+after each position completes. The progress value uses an exponential curve:
+
+  progress = 99 − 99 × e^(−4 × completionFraction)
+
+  Where completionFraction = positionsCompleted / totalPositions
+
+This curve rises quickly at first (the user sees rapid initial progress)
+and then slows as it asymptotically approaches 99%. This matches the
+user's perception: the first batch of positions (often cloud cache hits)
+resolve quickly, while the last few stubborn positions may take longer.
+
+
+14.2 — Streaming Results for Interactive Position Analysis
+----------------------------------------------------------------------
+When the user is manually exploring positions (evaluatePositionWithUpdate),
+the system provides real-time incremental results.
+
+Every time the engine emits a new "info" line during its iterative deepening
+search, the accumulated output is immediately parsed and sent to the UI via
+a callback. This means the user sees:
+
+  • A preliminary evaluation within milliseconds (at depth 1-2)
+  • The evaluation progressively refining as depth increases
+  • The final evaluation when the target depth is reached
+
+The Lichess cloud lookup and the local engine are performed concurrently:
+the cloud request is fired first, and if it returns a deep-enough result
+before the local engine finishes, the cloud result is used. If not, the
+local engine's result prevails.
+
+
+================================================================================
+SECTION 15 — PERFORMANCE OPTIMIZATIONS: WHY IT IS FAST
+================================================================================
+
+The system achieves fast analysis through ten distinct architectural choices:
+
+  1. CLOUD EVALUATION CACHE
+     The Lichess cloud eval database serves as a massive, free lookup table.
+     Most positions in real human games (especially in the opening and early
+     middlegame) have already been analyzed. Looking up a pre-computed result
+     in 50–200ms eliminates the need for a local engine evaluation that would
+     take 2–10 seconds per position.
+
+  2. FULL PARALLEL DISPATCH
+     All N positions in the game fire their evaluation requests simultaneously
+     using a parallel async dispatch. The total analysis time approximates the
+     time for the SLOWEST single position, not the sum of all positions. For
+     a 40-move game with most positions cached, the full analysis may complete
+     in just a few seconds.
+
+  3. NON-BLOCKING WEB WORKERS
+     The Stockfish engine runs in dedicated background threads (Web Workers),
+     completely separate from the UI rendering thread. The user interface
+     stays responsive — no frozen tabs, no jank — while the engine works at
+     full speed.
+
+  4. MULTI-WORKER PARALLELISM
+     Multiple Stockfish instances can run simultaneously, each in its own
+     worker thread. On an 8-core desktop, up to 8 positions can be evaluated
+     by the local engine in parallel. Worker count is auto-calibrated to the
+     user's hardware.
+
+  5. SHORT-CIRCUIT TERMINAL POSITIONS
+     Checkmate and stalemate positions are detected using a lightweight
+     JavaScript chess rules library. No UCI commands are sent; no engine time
+     is consumed. The result is assigned instantly.
+
+  6. CLIENT-SIDE WASM (NO SERVER ROUND-TRIPS FOR LOCAL EVAL)
+     When the cloud cache misses, the engine runs entirely inside the
+     browser via WebAssembly. There is no backend server, no network latency,
+     and no queuing behind other users.
+
+  7. MULTI-THREADED WASM WHERE SUPPORTED
+     On browsers that support SharedArrayBuffer, the WASM engine binary uses
+     its multi-threaded variant, which can be 2–4x faster than the single-
+     threaded version. Feature detection happens automatically.
+
+  8. ZERO-IDLE JOB QUEUE
+     The worker pool's internal job queue ensures no worker ever sits idle
+     while positions are waiting. As soon as a worker finishes one position,
+     it immediately starts the next queued one — no reinitialization, no
+     UCI handshake delay.
+
+  9. ITERATIVE STREAMING FOR INTERACTIVE USE
+     For the single-position analyzer, users see results almost immediately
+     at shallow depth. They don't have to wait for the full-depth search to
+     complete before getting useful information.
+
+  10. SINGLE-PASS POST-PROCESSING
+      Move classification, accuracy, and Elo estimation are all computed
+      as pure mathematical transformations over the already-complete array
+      of position evaluations. No additional engine calls are needed; the
+      post-processing runs in microseconds.
+
+
+================================================================================
+SECTION 16 — CONFIGURATION AND DEFAULT SETTINGS
+================================================================================
+
+  Default engine:       Selected based on the strongest variant supported by the
+                        user's browser (Stockfish 17 if available, descending
+                        through 16.1, 16, to 11)
+
+  Default search depth: 14 half-moves (plies)
+
+  Default MultiPV:      3 (three principal variations per position)
+
+  Default workers:      Dynamically calculated based on hardware
+                        (see Section 8.3)
+
+  Lichess API timeout:  200 milliseconds
+
+  Maximum games loaded: 50 (per username fetch from Chess.com or Lichess)
+
+  Centipawn clamp:      [-1000, +1000] for all percentage/Elo calculations
+
+  MultiPV range:        2 to 6 (enforced minimum and maximum)
+
+
+================================================================================
+SECTION 17 — FULL SYSTEM FLOW: END TO END
+================================================================================
+
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  USER PROVIDES GAME (PGN text, or Chess.com/Lichess username)  ║
+  ╚══════════════════════════════════════════════════════════════════╝
+                              │
+                              ▼
+  ┌──────────────────────────────────────┐
+  │  Parse PGN into a chess rules model  │
+  │  Extract: FEN[0..N], UCIMoves[0..N-1]│
+  └──────────────────────────────────────┘
+                              │
+                              ▼
+  ┌──────────────────────────────────────┐
+  │  Initialize engine (create worker)   │
+  │  Set MultiPV, depth, worker count    │
+  │  Send "ucinewgame" to all workers    │
+  └──────────────────────────────────────┘
+                              │
+                              ▼
+  ┌──────────────────────────────────────────────────────────────────┐
+  │  EVALUATE ALL POSITIONS (dispatched in parallel)                │
+  │                                                                  │
+  │  For each FEN:                                                   │
+  │    ┌───────────────────────┐                                     │
+  │    │ Is checkmate or       │── YES ──▶ Assign fixed score       │
+  │    │ stalemate?            │           (no engine needed)        │
+  │    └───────────┬───────────┘                                     │
+  │                │ NO                                              │
+  │                ▼                                                  │
+  │    ┌───────────────────────┐                                     │
+  │    │ Query Lichess Cloud   │── HIT ──▶ Use cloud result         │
+  │    │ Eval (200ms timeout)  │                                     │
+  │    └───────────┬───────────┘                                     │
+  │                │ MISS                                            │
+  │                ▼                                                  │
+  │    ┌───────────────────────┐                                     │
+  │    │ Send to local         │                                     │
+  │    │ Stockfish worker pool │                                     │
+  │    │ (via UCI protocol)    │                                     │
+  │    └───────────┬───────────┘                                     │
+  │                │                                                  │
+  │                ▼                                                  │
+  │    ┌───────────────────────┐                                     │
+  │    │ Parse UCI output into │                                     │
+  │    │ structured eval       │                                     │
+  │    └───────────────────────┘                                     │
+  └──────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼ (all positions done)
+  ┌──────────────────────────────────────┐
+  │  Classify every move                 │
+  │  (Opening → Forced → Splendid →     │
+  │   Perfect → Best → Excellent →      │
+  │   Okay → Inaccuracy → Mistake →     │
+  │   Blunder)                           │
+  └──────────────────────────────────────┘
+                              │
+                              ▼
+  ┌──────────────────────────────────────┐
+  │  Compute accuracy for white & black │
+  │  (exponential decay + weighted mean  │
+  │   + harmonic mean)                   │
+  └──────────────────────────────────────┘
+                              │
+                              ▼
+  ┌──────────────────────────────────────┐
+  │  Estimate Elo for white & black     │
+  │  (ACPL → base Elo → anchor to      │
+  │   known rating if available)         │
+  └──────────────────────────────────────┘
+                              │
+                              ▼
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  FINAL OUTPUT DELIVERED TO UI                                   ║
+  ║  • Per-position evaluation + best lines                         ║
+  ║  • Move classification labels                                   ║
+  ║  • Player accuracy scores                                       ║
+  ║  • Estimated Elo ratings                                        ║
+  ╚══════════════════════════════════════════════════════════════════╝
+
+
+================================================================================
+SECTION 18 — MATHEMATICAL REFERENCE SHEET
+================================================================================
+
+All mathematical formulas used in the system, collected in one place:
+
+
+FORMULA 1: Win Percentage from Centipawns
+──────────────────────────────────────────
+  cp = clamp(cp_raw, -1000, 1000)
+  MULTIPLIER = -0.00368208
+  winChances = 2 / (1 + e^(MULTIPLIER × cp)) − 1
+  winPercentage = 50 + 50 × winChances
+
+
+FORMULA 2: Win Percentage from Mate
+──────────────────────────────────────────
+  if mate > 0: winPercentage = 100
+  if mate < 0: winPercentage = 0
+
+
+FORMULA 3: Per-Move Accuracy
+──────────────────────────────────────────
+  winDiff = max(0, win% lost by moving player)
+  rawAccuracy = 103.1668100711649 × e^(-0.04354415386753951 × winDiff) − 3.166924740191411
+  moveAccuracy = clamp(rawAccuracy + 1, 0, 100)
+
+
+FORMULA 4: Accuracy Weight (Sliding Window Standard Deviation)
+──────────────────────────────────────────
+  windowSize = clamp(ceil(totalMoves / 10), 2, 8)
+  weight = clamp(standardDeviation(windowOfWinPercentages), 0.5, 12)
+
+
+FORMULA 5: Player Accuracy
+──────────────────────────────────────────
+  weightedMean = Σ(moveAccuracy × weight) / Σ(weights)
+  harmonicMean = N / Σ(1 / max(moveAccuracy, 10))
+  playerAccuracy = (weightedMean + harmonicMean) / 2
+
+
+FORMULA 6: Standard Deviation
+──────────────────────────────────────────
+  mean = Σ(values) / N
+  stdDev = sqrt(Σ((value − mean)²) / N)
+
+
+FORMULA 7: Weighted Mean
+──────────────────────────────────────────
+  weightedMean = Σ(value × weight) / Σ(weights)
+
+
+FORMULA 8: Harmonic Mean
+──────────────────────────────────────────
+  harmonicMean = N / Σ(1 / value)
+
+
+FORMULA 9: Elo from Average Centipawn Loss
+──────────────────────────────────────────
+  estimatedElo = 3100 × e^(-0.01 × averageCPL)
+
+
+FORMULA 10: Expected ACPL from Known Rating
+──────────────────────────────────────────
+  expectedACPL = -100 × ln(min(rating, 3100) / 3100)
+
+
+FORMULA 11: Rating-Anchored Elo Estimation
+──────────────────────────────────────────
+  cplDiff = gameACPL − expectedACPL
+  if cplDiff > 0:  estimatedElo = rating × e^(-0.005 × cplDiff)
+  if cplDiff < 0:  estimatedElo = rating / e^(0.005 × |cplDiff|)
+  if cplDiff = 0:  estimatedElo = base Elo from Formula 9
+
+
+FORMULA 12: Progress Bar Curve
+──────────────────────────────────────────
+  progress = 99 − 99 × e^(-4 × completionFraction)
+
+
+FORMULA 13: Move Classification Thresholds
+(winPercentageDiff from the moving player's perspective)
+──────────────────────────────────────────
+  diff >= -2         → Excellent (or higher classification if criteria met)
+  -5  <= diff < -2   → Okay
+  -10 <= diff < -5   → Inaccuracy
+  -20 <= diff < -10  → Mistake
+  diff < -20         → Blunder
+
+
+FORMULA 14: Game Outcome Change Detection (for "Perfect" classification)
+──────────────────────────────────────────
+  hasChangedGameOutcome =
+    winPercentageDiff > 10
+    AND ((previousWinPct < 50 AND currentWinPct > 50)
+         OR  (previousWinPct > 50 AND currentWinPct < 50))
+
+
+FORMULA 15: Only Good Move Detection (for "Perfect" classification)
+──────────────────────────────────────────
+  isOnlyGoodMove =
+    (currentWinPct − alternativeLineWinPct) × directionMultiplier > 10
+
+
+================================================================================
+END OF SPECIFICATION MANUAL
+================================================================================

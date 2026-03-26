@@ -6,6 +6,7 @@ import Donation from './components/Donation';
 import TermsOfService from './components/TermsOfService';
 import Feedback from './components/Feedback';
 import About from './components/About';
+import Privacy from './components/Privacy';
 
 // Lazy-load heavy pages for faster initial load
 const Analysis = lazy(() => import('./components/Analysis'));
@@ -46,6 +47,7 @@ function App() {
         <Route path="/donate" element={<Donation />} />
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/about" element={<About />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/feedback" element={<Feedback />} />
       </Routes>
     </Suspense>
