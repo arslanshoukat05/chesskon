@@ -25,7 +25,7 @@ const OPENINGS_LIST = [
   { id: 'traxler', name: 'Traxler Counter' }, { id: 'bishops-opening', name: "Bishop's Opening" },
   { id: 'albin-countergambit', name: 'Albin Countergambit' }, { id: 'stafford-gambit', name: 'Stafford Gambit' },
   { id: 'englund-gambit', name: 'Englund Gambit' }, { id: 'ponziani', name: 'Ponziani Opening' },
-  { id: 'alien', name: 'Alien Gambit' }, { id: 'jobava-london', name: 'Jobava London' },
+  { id: 'jobava-london', name: 'Jobava London' },
   { id: 'kings-indian', name: "King's Indian" },
 ];
 
@@ -69,7 +69,7 @@ const PuzzlePage = () => {
             const vh = window.innerHeight;
             const vw = window.innerWidth;
             const sidePanelW = vw >= 768 ? 380 : 0;
-            const leftSidebarW = vw >= 1024 ? 300 : 0;
+            const leftSidebarW = vw >= 1536 ? 288 : vw >= 1280 ? 264 : 0;
             const availableW = vw - sidePanelW - leftSidebarW - 40;
             const availableH = vh - 60;
             const nextSize = Math.max(300, Math.floor(Math.min(availableW, availableH) * 0.95));
@@ -283,7 +283,7 @@ const PuzzlePage = () => {
             <div className="flex-1 w-full min-h-0 flex items-center justify-center p-0 md:p-2">
                 <div style={{ width: `${boardSize}px`, height: `${boardSize}px` }} className="relative shadow-2xl rounded-sm">
                     {status === 'loading' && (
-                        <div className="absolute inset-0 z-20 bg-black/50 flex flex-col items-center justify-center backdrop-blur-sm rounded-sm">
+                        <div className="absolute inset-0 z-20 bg-black/80 flex flex-col items-center justify-center rounded-sm">
                             <RefreshCw className="w-8 h-8 text-white animate-spin mb-4" />
                             <p className="text-white font-semibold">Loading Puzzle...</p>
                         </div>

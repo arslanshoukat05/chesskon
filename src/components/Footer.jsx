@@ -66,6 +66,9 @@ const Footer = () => {
               <a href="mailto:contact@chesskon.com" style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', textDecoration: 'none', transition: 'color 0.15s' }} className="hover:text-[#dab9ff]">
                 Contact
               </a>
+              <a href="https://ko-fi.com/chesskon" target="_blank" rel="noopener noreferrer" style={{ marginTop: 8 }} className="hover:opacity-80 transition-opacity">
+                <img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Buy Me a Coffee at ko-fi.com" style={{ height: 36, border: 0 }} />
+              </a>
             </div>
 
             {/* Legal */}

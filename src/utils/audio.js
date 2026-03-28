@@ -31,17 +31,28 @@ const initAudio = () => {
     }
 };
 
-const playSound = (type) => {
+export const playSound = (type) => {
     if (typeof window === 'undefined') return;
     if (!audioCtx) initAudio();
+    if (!audioCtx) return;
     if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+        audioCtx.resume().catch(() => {});
     }
     const buffer = buffers[type];
     if (buffer) {
         const source = audioCtx.createBufferSource();
+        const gainNode = audioCtx.createGain();
         source.buffer = buffer;
-        source.connect(audioCtx.destination);
+        source.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        source.onended = () => {
+            try {
+                source.disconnect();
+                gainNode.disconnect();
+            } catch {
+                // Nodes may already be detached during rapid route changes.
+            }
+        };
         source.start(0);
     }
 };

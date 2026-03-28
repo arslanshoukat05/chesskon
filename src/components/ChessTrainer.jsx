@@ -2,11 +2,10 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import SEO from './SEO';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { Settings, Lightbulb, ChevronLeft, ChevronRight, BookOpen, Target, Flame, Hourglass, Puzzle, Swords, Home, Crown, ChevronDown, Heart, Trophy, Activity } from 'lucide-react';
 
 import { openingsByCourse } from '../data/openingsByCourse';
-import Particles from './Particles';
 import Sidebar from './Sidebar';
 import { getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 import { getMoveExplanation } from '../utils/chessExplanations';
@@ -45,12 +44,11 @@ const OPENINGS_LIST = [
 ];
 
 const ChessTrainer = () => {
-    const navigate = useNavigate();
     const { courseId } = useParams();
     const courseName = OPENINGS_LIST.find(o => o.id === courseId)?.name || (courseId ? courseId.charAt(0).toUpperCase() + courseId.slice(1) : 'Learn');
     const openings = openingsByCourse[courseId] || openingsByCourse.scotch;
     const gameRef = useRef(new Chess());
-    const [fen, setFen] = useState(gameRef.current.fen());
+    const [fen, setFen] = useState(() => new Chess().fen());
 
     const [pieceTheme, setPieceTheme] = useState(getSavedTheme);
     const customPieces = React.useMemo(() => buildCustomPieces(pieceTheme), [pieceTheme]);
@@ -62,8 +60,8 @@ const ChessTrainer = () => {
     
     // Line Selection State
     const [currentLineIndex, setCurrentLineIndex] = useState(0);
-    const selectedLine = openings[currentLineIndex];
-    const steps = selectedLine ? selectedLine.steps : [];
+    const selectedLine = openings[currentLineIndex] ?? null;
+    const steps = React.useMemo(() => selectedLine?.steps ?? [], [selectedLine]);
     const playerColor = selectedLine?.playerColor || 'w';
     const opponentColor = playerColor === 'w' ? 'b' : 'w';
 
@@ -111,6 +109,30 @@ const ChessTrainer = () => {
     const modeMenuRef = useRef(null);
     const settingsMenuRef = useRef(null);
     const selectLineMenuRef = useRef(null);
+    const timeoutIdsRef = useRef(new Set());
+
+    const clearScheduledTimeouts = useCallback(() => {
+        timeoutIdsRef.current.forEach((timeoutId) => {
+            window.clearTimeout(timeoutId);
+        });
+        timeoutIdsRef.current.clear();
+    }, []);
+
+    const cancelScheduledTimeout = useCallback((timeoutId) => {
+        if (timeoutId === undefined || timeoutId === null) return;
+        window.clearTimeout(timeoutId);
+        timeoutIdsRef.current.delete(timeoutId);
+    }, []);
+
+    const scheduleTimeout = useCallback((callback, delay) => {
+        const timeoutId = window.setTimeout(() => {
+            timeoutIdsRef.current.delete(timeoutId);
+            callback();
+        }, delay);
+
+        timeoutIdsRef.current.add(timeoutId);
+        return timeoutId;
+    }, []);
 
     const totalPlies = plies.length;
 
@@ -142,7 +164,14 @@ const ChessTrainer = () => {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
-    function resetTrainer() {
+    useEffect(() => {
+        return () => {
+            clearScheduledTimeouts();
+        };
+    }, [clearScheduledTimeouts]);
+
+    const resetTrainer = useCallback(() => {
+        clearScheduledTimeouts();
         gameRef.current = new Chess();
         setFen(gameRef.current.fen());
         setMaxPlyReached(0);
@@ -151,29 +180,40 @@ const ChessTrainer = () => {
         setIsComplete(false);
         setWaitingForBlack(false);
         setSelectedSquare(null);
+        setOptionSquares({});
         setShowHint(false);
-    }
+    }, [clearScheduledTimeouts]);
 
     // Auto-play initial opponent moves when playing as Black
     useEffect(() => {
-        if (currentPlyIndex === 0 && plies.length > 0 && plies[0].color === opponentColor) {
-            setWaitingForBlack(true);
-            setTimeout(() => {
-                const game = gameRef.current;
-                const firstPly = plies[0];
-                try {
-                    const move = game.move(firstPly.move);
-                    if (move) {
-                        playMoveSound(game, move);
-                    }
-                } catch (e) {}
-                setFen(game.fen());
-                setCurrentPlyIndex(1);
-                setMaxPlyReached(1);
-                setWaitingForBlack(false);
-            }, 500);
+        if (!(currentPlyIndex === 0 && plies.length > 0 && plies[0].color === opponentColor)) {
+            return undefined;
         }
-    }, [currentPlyIndex, plies, opponentColor]);
+
+        setWaitingForBlack(true);
+        const timeoutId = scheduleTimeout(() => {
+            const game = gameRef.current;
+            const firstPly = plies[0];
+
+            try {
+                const move = game.move(firstPly.move);
+                if (move) {
+                    playMoveSound(game, move);
+                }
+            } catch {
+                // Ignore bad line data and leave the board in a safe state.
+            }
+
+            setFen(game.fen());
+            setCurrentPlyIndex(1);
+            setMaxPlyReached(1);
+            setWaitingForBlack(false);
+        }, 500);
+
+        return () => {
+            cancelScheduledTimeout(timeoutId);
+        };
+    }, [cancelScheduledTimeout, currentPlyIndex, opponentColor, plies, scheduleTimeout]);
 
     const markLineCompleted = useCallback(() => {
         try {
@@ -187,10 +227,13 @@ const ChessTrainer = () => {
             }
             data[courseId].lastInteracted = Date.now();
             localStorage.setItem('chesskon_progress', JSON.stringify(data));
-        } catch (e) {}
+        } catch {
+            // Ignore local persistence issues and keep the trainer usable.
+        }
     }, [courseId, currentLineIndex, playMode]);
 
     useEffect(() => {
+        clearScheduledTimeouts();
         setPlayMode('learn');
         setShowReport(false);
         setPracticeQueue([]);
@@ -205,14 +248,16 @@ const ChessTrainer = () => {
             if (!data[courseId]) data[courseId] = { completedLines: [], currentLine: initialLine };
             data[courseId].lastInteracted = Date.now();
             localStorage.setItem('chesskon_progress', JSON.stringify(data));
-        } catch (e) {}
+        } catch {
+            // Ignore local persistence issues and fall back to the first line.
+        }
 
         setCurrentLineIndex(initialLine);
         setIsModeOpen(false);
         setIsSettingsOpen(false);
         setIsSelectLineOpen(false);
-        setTimeout(() => resetTrainer(), 0);
-    }, [courseId, openings.length]);
+        resetTrainer();
+    }, [clearScheduledTimeouts, courseId, openings.length, resetTrainer]);
 
     /* ── Board sizing (fill available space like Analysis) ── */
     useEffect(() => {
@@ -220,7 +265,7 @@ const ChessTrainer = () => {
             const vh = window.innerHeight;
             const vw = window.innerWidth;
             const sidePanelW = vw >= 768 ? 380 : 0;
-            const leftSidebarW = vw >= 1024 ? 300 : 0;
+            const leftSidebarW = vw >= 1536 ? 288 : vw >= 1280 ? 264 : 0;
             const availableW = vw - sidePanelW - leftSidebarW - 40;
             const availableH = vh - 80;
             const nextSize = Math.max(300, Math.floor(Math.min(availableW, availableH) * 0.95));
@@ -243,14 +288,14 @@ const ChessTrainer = () => {
             const data = JSON.parse(localStorage.getItem('chesskon_progress')) || {};
             if (!data[courseId]) data[courseId] = { completedLines: [] };
             data[courseId].currentLine = idx;
-            data[courseId].lastInteracted = Date.now();
             localStorage.setItem('chesskon_progress', JSON.stringify(data));
-        } catch (e) {}
+        } catch {
+            // Ignore local persistence issues and keep the active line in memory.
+        }
 
         setIsSelectLineOpen(false);
         setIsSettingsOpen(false);
-        // Defer reset slightly to avoid state batching hiccups
-        setTimeout(() => resetTrainer(), 0);
+        resetTrainer();
     }
 
     function startPracticeMode() {
@@ -261,7 +306,7 @@ const ChessTrainer = () => {
             
             if (completedLines.length === 0) {
                 setFeedback({ type: 'error', message: "You haven't completed any variations to practice yet! Master some lines in Learn mode first." });
-                setTimeout(() => setFeedback(null), 4000);
+                scheduleTimeout(() => setFeedback(null), 4000);
                 return;
             }
 
@@ -280,12 +325,12 @@ const ChessTrainer = () => {
             
             if (indices.length > 0) {
                 setCurrentLineIndex(indices[0]);
-                setTimeout(() => resetTrainer(), 0);
+                resetTrainer();
             } else {
                 setShowReport(true);
             }
-        } catch (e) {
-            console.error(e);
+        } catch (error) {
+            console.error(error);
         }
     }
 
@@ -294,7 +339,7 @@ const ChessTrainer = () => {
         setPlayMode('learn');
         setShowReport(false);
         setCurrentLineIndex(0);
-        setTimeout(() => resetTrainer(), 0);
+        resetTrainer();
     }
 
     const moveToNextPracticeVariation = useCallback((statsToUpdate) => {
@@ -305,7 +350,7 @@ const ChessTrainer = () => {
             if (newQueue.length > 0) {
                 // Load next random variation
                 setCurrentLineIndex(newQueue[0]);
-                setTimeout(() => resetTrainer(), 0);
+                resetTrainer();
             } else {
                 // Queue is empty, show report
                 setShowReport(true);
@@ -316,17 +361,20 @@ const ChessTrainer = () => {
         if (statsToUpdate) {
              setPracticeStats(statsToUpdate);
         }
-    }, []);
+    }, [resetTrainer]);
 
     const goToPreviousStep = useCallback(() => {
         if (currentPlyIndex > 0) {
+            clearScheduledTimeouts();
             const newIndex = currentPlyIndex - 1;
             setCurrentPlyIndex(newIndex);
             
             // Rebuild game state up to newIndex
             const tempGame = new Chess();
             for (let i = 0; i < newIndex; i++) {
-                try { tempGame.move(plies[i].move); } catch(e) {}
+                try { tempGame.move(plies[i].move); } catch {
+                    // Ignore malformed historical plies while rebuilding the board.
+                }
             }
             gameRef.current = tempGame;
             setFen(tempGame.fen());
@@ -338,14 +386,17 @@ const ChessTrainer = () => {
             setShowHint(false);
             setWaitingForBlack(false);
         }
-    }, [currentPlyIndex, plies]);
+    }, [clearScheduledTimeouts, currentPlyIndex, plies]);
 
     const goToNextStep = useCallback(() => {
         if (currentPlyIndex < maxPlyReached) {
+            clearScheduledTimeouts();
             const nextPly = plies[currentPlyIndex];
             const tempGame = new Chess(gameRef.current.fen());
             let move;
-            try { move = tempGame.move(nextPly.move); } catch(e) {}
+            try { move = tempGame.move(nextPly.move); } catch {
+                // Ignore malformed navigation plies and keep the current board.
+            }
             
             gameRef.current = tempGame;
             setFen(tempGame.fen());
@@ -365,7 +416,7 @@ const ChessTrainer = () => {
             setSelectedSquare(null);
             setShowHint(false);
         }
-    }, [currentPlyIndex, maxPlyReached, totalPlies, plies]);
+    }, [clearScheduledTimeouts, currentPlyIndex, markLineCompleted, maxPlyReached, plies, totalPlies]);
 
     const tryMove = useCallback((sourceSquare, targetSquare) => {
         if (isComplete || waitingForBlack || currentPlyIndex !== maxPlyReached) return false;
@@ -400,14 +451,13 @@ const ChessTrainer = () => {
                 setShowHint(false);
                 
                 const currentLineName = openings[currentLineIndex].name;
-                const newStats = {
-                    ...practiceStats,
-                    needsReview: [...practiceStats.needsReview, { name: currentLineName, offBookMove }]
-                };
-                setPracticeStats(newStats);
+                setPracticeStats(prevStats => ({
+                    ...prevStats,
+                    needsReview: [...prevStats.needsReview, { name: currentLineName, offBookMove }]
+                }));
                 
                 // Advance almost immediately
-                setTimeout(() => {
+                scheduleTimeout(() => {
                     moveToNextPracticeVariation();
                 }, 1500);
 
@@ -428,38 +478,41 @@ const ChessTrainer = () => {
         
         const nextIndex = currentPlyIndex + 1;
         setCurrentPlyIndex(nextIndex);
-        setMaxPlyReached(Math.max(maxPlyReached, nextIndex));
+        setMaxPlyReached(prevMaxPlyReached => Math.max(prevMaxPlyReached, nextIndex));
 
         // If next ply is opponent's, play it automatically
         const nextPly = plies[nextIndex];
         if (nextPly && nextPly.color === opponentColor) {
             setWaitingForBlack(true);
-            setTimeout(() => {
-                const blackMove = game.move(nextPly.move);
+            scheduleTimeout(() => {
+                let blackMove = null;
+
                 try {
+                    blackMove = game.move(nextPly.move);
                     if (blackMove) {
                         playMoveSound(game, blackMove);
                     }
-                } catch (e) {}
+                } catch {
+                    // A stale delayed reply should not crash the trainer.
+                }
 
                 setFen(game.fen());
                 setWaitingForBlack(false);
                 
                 const indexAfterBlack = nextIndex + 1;
                 setCurrentPlyIndex(indexAfterBlack);
-                setMaxPlyReached(Math.max(maxPlyReached, indexAfterBlack));
+                setMaxPlyReached(prevMaxPlyReached => Math.max(prevMaxPlyReached, indexAfterBlack));
 
                 if (indexAfterBlack >= totalPlies) {
                     setIsComplete(true);
                     if (playMode === 'practice') {
                          setFeedback({ type: 'success', message: "Mastered!" });
                          const currentLineName = openings[currentLineIndex].name;
-                         const newStats = {
-                             ...practiceStats,
-                             mastered: [...practiceStats.mastered, currentLineName]
-                         };
-                         setPracticeStats(newStats);
-                         setTimeout(() => moveToNextPracticeVariation(), 1500);
+                         setPracticeStats(prevStats => ({
+                             ...prevStats,
+                             mastered: [...prevStats.mastered, currentLineName]
+                         }));
+                         scheduleTimeout(() => moveToNextPracticeVariation(), 1500);
                     } else {
                          setFeedback({ type: 'success', message: "Line complete! Masterful play!" });
                          markLineCompleted();
@@ -474,12 +527,11 @@ const ChessTrainer = () => {
                 if (playMode === 'practice') {
                      setFeedback({ type: 'success', message: "Mastered!" });
                      const currentLineName = openings[currentLineIndex].name;
-                     const newStats = {
-                         ...practiceStats,
-                         mastered: [...practiceStats.mastered, currentLineName]
-                     };
-                     setPracticeStats(newStats);
-                     setTimeout(() => moveToNextPracticeVariation(), 1500);
+                     setPracticeStats(prevStats => ({
+                         ...prevStats,
+                         mastered: [...prevStats.mastered, currentLineName]
+                     }));
+                     scheduleTimeout(() => moveToNextPracticeVariation(), 1500);
                 } else {
                      setFeedback({ type: 'success', message: "Line complete! Masterful play!" });
                      markLineCompleted();
@@ -490,7 +542,7 @@ const ChessTrainer = () => {
         }
 
         return true;
-    }, [currentPlyIndex, maxPlyReached, isComplete, waitingForBlack, totalPlies, plies]);
+    }, [currentLineIndex, currentPlyIndex, isComplete, markLineCompleted, maxPlyReached, moveToNextPracticeVariation, openings, opponentColor, playerColor, playMode, plies, scheduleTimeout, totalPlies, waitingForBlack]);
 
     function onPieceDrop(sourceSquare, targetSquare) {
         setOptionSquares({});
@@ -573,7 +625,7 @@ const ChessTrainer = () => {
         const currentPly = plies[currentPlyIndex];
         if (currentPly && currentPly.color === playerColor) {
             try {
-                const tempGame = new Chess(gameRef.current.fen());
+                const tempGame = new Chess(fen);
                 const move = tempGame.move(currentPly.move);
                 if (move) {
                     customSquareStyles[move.from] = {
@@ -592,8 +644,8 @@ const ChessTrainer = () => {
     const isEditing = currentPlyIndex !== maxPlyReached;
 
     // --- Material Advantage Calculation ---
-    const computeMaterial = () => {
-        const board = gameRef.current.board();
+    const { wCaptured, bCaptured, wScore, bScore } = React.useMemo(() => {
+        const board = new Chess(fen).board();
         const counts = { w: { p:0, n:0, b:0, r:0, q:0 }, b: { p:0, n:0, b:0, r:0, q:0 } };
         board.forEach(row => {
             row.forEach(piece => {
@@ -632,9 +684,7 @@ const ChessTrainer = () => {
         bCaptured.sort((a,b) => sortOrder[a] - sortOrder[b]);
 
         return { wCaptured, bCaptured, wScore, bScore };
-    };
-
-    const { wCaptured, bCaptured, wScore, bScore } = computeMaterial();
+    }, [fen]);
     const wAdvantage = wScore > bScore ? wScore - bScore : 0;
     const bAdvantage = bScore > wScore ? bScore - wScore : 0;
 
@@ -769,7 +819,7 @@ const ChessTrainer = () => {
             {/* ── RIGHT PANEL ── */}
             <div className={`hidden md:flex w-full md:w-[380px] shrink-0 flex-col relative overflow-hidden transition-opacity ${isSelectLineOpen ? 'opacity-30' : 'opacity-100'}`} style={{ height: '100vh', backgroundColor: '#0a0a0b', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
                 {/* Subtle glow inside right panel */}
-                <div className="absolute top-[-50px] right-[-50px] w-48 h-48 bg-[#8B5CF6] mix-blend-screen opacity-10 blur-[80px] pointer-events-none" />
+                <div className="absolute top-[-50px] right-[-50px] w-48 h-48 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)' }} />
                 
                 {/* Desktop Header */}
                 <div className="flex flex-col gap-3 p-5 border-b border-white/10 shrink-0 relative z-10">
@@ -1158,7 +1208,7 @@ const ChessTrainer = () => {
 
             {/* Performance Report Modal */}
             {showReport && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4">
                     <div className="bg-[#1f2024] rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-8 md:p-12 relative border border-white/10">
                         <div className="flex items-center gap-4 mb-2">
                             <div className="w-12 h-12 bg-red-500/10 rounded-2xl flex items-center justify-center">

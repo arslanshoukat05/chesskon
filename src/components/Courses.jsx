@@ -148,16 +148,6 @@ export const courses = [
     color: 'black',
   },
   {
-    id: 'alien',
-    title: 'Alien Gambit',
-    description: "Sacrifice a piece right out of the gate for an attack so out-of-this-world, they'll think you're using alien technology. (by OuterSpaceGuy)",
-    linesTotal: 19,
-    fen: "rnbq1b1r/pp2pkp1/2p2n1p/8/3P4/5N2/PPP2PPP/R1BQKB1R b KQ - 1 7",
-    to: "/course/alien",
-    progress: 0,
-    color: 'white',
-  },
-  {
     id: 'bishops-opening',
     title: "Bishop's Opening",
     description: "Move two: Absolute confusion. Move seven: Complete victory. Master the viral sensation that leaves opponents scratching their heads.",
@@ -344,35 +334,35 @@ const GlassPill = ({ children, style = {}, className = '' }) => (
 );
 
 const CourseCard = ({ course }) => (
-  <GlassCard className="flex flex-row p-3 md:p-4 lg:p-[17px] gap-3 md:gap-4 hover:scale-[1.01] transition-transform duration-300">
+  <GlassCard className="course-catalog-card hover:scale-[1.01] transition-transform duration-300">
     {/* Chessboard thumbnail */}
     <div
-      className="relative shrink-0 rounded-xl overflow-hidden"
-      style={{ alignSelf: 'flex-start' }}
+      className="course-catalog-board relative shrink-0 rounded-xl overflow-hidden"
     >
       {/* Overlay border */}
       <div className="absolute inset-0 pointer-events-none" style={{ border: '1px solid rgba(255,255,255,0.6)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }} />
-      <div className="w-[100px] h-[100px] sm:w-[130px] sm:h-[130px] lg:w-[220px] lg:h-[220px]">
+      <div className="w-full h-full">
         <Chessboard
           position={course.fen}
           boardOrientation={course.color}
           arePiecesDraggable={false}
-          customDarkSquareStyle={{ backgroundColor: '#c8a379' }}
-          customLightSquareStyle={{ backgroundColor: '#f2e6ce' }}
+          showBoardNotation={false}
+          customDarkSquareStyle={{ backgroundColor: '#8B5CF6' }}
+          customLightSquareStyle={{ backgroundColor: '#f2ebfb' }}
         />
       </div>
     </div>
 
     {/* Content */}
-    <div className="flex-1 flex flex-col justify-between min-w-0">
-      <div className="flex flex-col gap-1.5 md:gap-4">
+    <div className="course-catalog-content">
+      <div className="course-catalog-summary">
         {/* Title + Lines badge */}
-        <div className="flex items-start justify-between gap-2 md:gap-4">
-          <div className="flex-1 flex flex-col gap-1 min-w-0">
-            <h3 className="font-heading text-base sm:text-xl lg:text-2xl font-bold text-white truncate md:whitespace-normal leading-tight">
+        <div className="course-catalog-header">
+          <div className="course-catalog-copy gap-1">
+            <h3 className="font-heading text-lg sm:text-xl lg:text-2xl font-bold text-white whitespace-normal leading-tight">
               {course.title}
             </h3>
-            <p className="font-body text-[11px] sm:text-xs lg:text-sm text-neutral-400 line-clamp-3 md:line-clamp-none leading-snug">
+            <p className="font-body text-xs sm:text-sm lg:text-sm text-neutral-400 line-clamp-3 md:line-clamp-none leading-snug">
               {course.description}
             </p>
           </div>
@@ -384,46 +374,45 @@ const CourseCard = ({ course }) => (
         </div>
 
         {/* Progress (Desktop only or tiny on mobile) */}
-        {course.progress > 0 && (
-          <div className="flex flex-col mt-1 md:mt-2 w-full max-w-[80%]">
-            <div className="relative overflow-hidden h-1.5 md:h-3 rounded-full bg-white/10">
+        <div className="flex flex-col mt-1 md:mt-2 w-full md:max-w-[80%]">
+          <div className="relative overflow-hidden h-1.5 md:h-3 rounded-full bg-white/10">
+            {course.progress > 0 && (
               <div className="h-full rounded-full bg-gradient-to-r from-[#8736f6] to-[#dfb1ff]" style={{ width: `${course.progress}%` }} />
-            </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* MOBILE CTA */}
-      <div className="mt-auto pt-2 md:hidden flex justify-end items-end w-full">
-        <span className="text-[10px] text-neutral-500 font-bold">{course.linesTotal} lines total</span>
-      </div>
-      <div className="mt-2 pt-2 md:hidden border-t border-white/10">
-        <Link to={course.to} className="text-[11px] sm:text-xs font-bold text-neutral-300 hover:text-white flex items-center gap-1">
+      <div className="mt-2 pt-3 md:hidden border-t border-white/10 flex items-center justify-between gap-3">
+        <Link to={course.to} className="text-[11px] sm:text-xs font-bold text-neutral-300 hover:text-white flex items-center gap-1 shrink-0">
           {course.progress > 0 ? 'Resume line →' : 'Try the first line →'}
         </Link>
+        <span className="text-[10px] text-neutral-500 font-bold text-right">{course.linesTotal} lines total</span>
       </div>
 
-      {/* DESKTOP CTA */}
-      <GlassPill className="hidden md:flex items-center mt-4 p-3 gap-3">
-        <div className="flex-1 flex flex-col gap-1 min-w-0">
-          <span className="font-body text-sm font-bold text-white">
-            {course.progress > 0 ? `Continue mastering the ${course.title}` : `Ready to master the ${course.title}?`}
-          </span>
-          <span className="font-body text-xs text-neutral-400">
-            {course.progress > 0 ? `Pick up where you left off.` : `Learn the first line and start playing it.`}
-          </span>
-        </div>
-        <Link
-          to={course.to}
-          className="flex items-center justify-center rounded-xl bg-gradient-to-br from-[#dab9ff] to-[#bb86fc] px-4 py-2.5 gap-1 shrink-0 transition-transform active:scale-95"
-        >
-          <span className="font-body text-sm font-bold text-[#2a0053] whitespace-nowrap">
-            {course.progress > 0 ? 'Resume learning' : 'Start learning'}
-          </span>
-          <ArrowRight className="w-4 h-4 text-[#2a0053]" />
-        </Link>
-      </GlassPill>
     </div>
+
+    {/* DESKTOP CTA */}
+    <GlassPill className="course-catalog-cta hidden md:flex p-3">
+      <div className="course-catalog-cta-copy gap-1">
+        <span className="font-body text-sm font-bold text-white">
+          {course.progress > 0 ? `Continue mastering the ${course.title}` : `Ready to master the ${course.title}?`}
+        </span>
+        <span className="font-body text-xs text-neutral-400">
+          {course.progress > 0 ? `Pick up where you left off.` : `Learn the first line and start playing it.`}
+        </span>
+      </div>
+      <Link
+        to={course.to}
+        className="course-catalog-cta-button flex items-center justify-center rounded-xl bg-gradient-to-br from-[#dab9ff] to-[#bb86fc] px-4 py-2.5 gap-1 shrink-0 transition-transform active:scale-95"
+      >
+        <span className="font-body text-sm font-bold text-[#2a0053] whitespace-nowrap">
+          {course.progress > 0 ? 'Resume learning' : 'Start learning'}
+        </span>
+        <ArrowRight className="w-4 h-4 text-[#2a0053]" />
+      </Link>
+    </GlassPill>
   </GlassCard>
 );
 
@@ -466,14 +455,14 @@ const Courses = () => {
   });
 
   return (
-    <div className="flex flex-col lg:flex-row select-none" style={{ height: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+    <div className="app-shell select-none">
       <SEO title="Opening Courses" description="Explore completely free interactive chess opening repertoires. Master the London System, Sicilian Defense, and more." />
       <Sidebar />
 
-      <main className="flex-1 flex flex-col overflow-y-auto" style={{ maxHeight: '100vh', minWidth: 0 }}>
+      <main className="app-main app-main-scroll styled-scroll">
 
         {/* ── Header ── */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between px-4 pt-6 pb-4 md:px-11 md:pt-9 md:pb-7 gap-4">
+        <div className="app-page-header flex flex-col gap-4 pt-6 pb-4 md:flex-row md:items-center md:justify-between md:pt-8 md:pb-6 xl:pt-9 xl:pb-7">
           <div className="flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 4 }}>
             <h1 className="font-heading text-3xl md:text-[40px] leading-tight font-bold text-white m-0 tracking-tight">
               Master Openings. Win Faster.
@@ -482,9 +471,9 @@ const Courses = () => {
               Start exploiting your opponent's mistakes from move one.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-center w-full md:w-auto" style={{ gap: 16 }}>
+          <div className="flex w-full flex-col items-center gap-4 md:w-auto">
             {/* Search */}
-            <div className="relative overflow-hidden flex items-center w-full" style={{ maxWidth: 425, border: '1px solid rgba(255,255,255,0.15)', borderRadius: 16, padding: '12px 16px', gap: 12 }}>
+            <div className="relative flex w-full items-center overflow-hidden md:w-[360px] xl:w-[425px]" style={{ border: '1px solid rgba(255,255,255,0.15)', borderRadius: 16, padding: '12px 16px', gap: 12 }}>
               <div className="absolute inset-0 pointer-events-none" style={{ backgroundColor: 'rgba(255,255,255,0.5)', mixBlendMode: 'overlay', borderRadius: 'inherit' }} />
               <Search style={{ width: 20, height: 20, color: 'rgba(205,195,212,0.7)', flexShrink: 0 }} />
               <input
@@ -500,7 +489,7 @@ const Courses = () => {
         </div>
 
         {/* ── Content ── */}
-        <div className="flex flex-col px-4 pb-8 md:px-11 md:pb-9 gap-4 md:gap-6">
+        <div className="app-page-section flex flex-col gap-4 pb-8 md:gap-6 md:pb-10 xl:pb-12">
 
           {/* Section title + filter */}
           <div className="hidden md:flex items-center justify-between">
@@ -551,7 +540,7 @@ const Courses = () => {
 
           {/* Course grid */}
           {filtered.length > 0 ? (
-            <div className="grid grid-cols-1 xl:grid-cols-2" style={{ gap: 26 }}>
+            <div className="course-catalog-grid" style={{ gap: 26 }}>
               {filtered.map(course => (
                 <CourseCard key={course.id} course={course} />
               ))}

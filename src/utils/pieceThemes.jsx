@@ -64,6 +64,12 @@ export const getKnightPreviewUrl = (themeId) =>
    ══════════════════════════════════ */
 export const BOARD_THEMES = [
   {
+    id: 'purple',
+    label: 'Chesskon Purple',
+    light: '#f2ebfb',
+    dark:  '#8B5CF6',
+  },
+  {
     id: 'blue',
     label: 'Blue',
     light: '#dee3e6',
@@ -83,7 +89,7 @@ export const BOARD_THEMES = [
   },
 ];
 
-export const DEFAULT_BOARD_THEME = 'emerald';
+export const DEFAULT_BOARD_THEME = 'purple';
 
 const BOARD_STORAGE_KEY = 'chess-trainer-board-theme';
 
@@ -102,6 +108,6 @@ export const saveBoardTheme = (themeId) => {
 };
 
 export const getBoardColors = (themeId) => {
-  const theme = BOARD_THEMES.find(t => t.id === themeId) || BOARD_THEMES[2];
+  const theme = BOARD_THEMES.find(t => t.id === themeId) || BOARD_THEMES[0];
   return { light: theme.light, dark: theme.dark };
 };

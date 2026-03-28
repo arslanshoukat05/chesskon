@@ -1,5 +1,4 @@
 import { scotchOpenings } from './openings';
-import { alienOpenings } from './alienOpenings';
 import { londonOpenings } from './londonOpenings';
 import { italianOpenings } from './italianOpenings';
 import { qgaOpenings } from './qgaOpenings';
@@ -30,7 +29,6 @@ import { kingsIndianDefenseOpenings } from './kingsIndianDefense';
 
 export const openingsByCourse = {
     scotch: scotchOpenings,
-    alien: alienOpenings,
     london: londonOpenings,
     italian: italianOpenings,
     'fried-liver': friedLiverOpenings,

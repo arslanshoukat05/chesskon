@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import SEO from './SEO';
 import { Search, Settings, ArrowRight, X, Puzzle, BookOpen } from 'lucide-react';
@@ -184,13 +184,20 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row select-none" style={{ height: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+    <div className="app-shell select-none">
       <SEO title="Home" description="Chesskon is a heavily optimized, 100% free chess training platform. Master openings and analyze games." />
-      <Sidebar />
+      <Sidebar
+        mobileMenuAction={{
+          label: 'System Settings',
+          description: 'Board theme and piece style',
+          icon: Settings,
+          onClick: () => setShowSettingsModal(true),
+        }}
+      />
 
-      <main className="flex-1 flex flex-col overflow-y-auto styled-scroll" style={{ maxHeight: '100vh', minWidth: 0 }}>
+      <main className="app-main app-main-scroll styled-scroll">
         {/* ── Header ── */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between px-4 pt-6 pb-4 md:px-11 md:pt-9 md:pb-7 gap-4">
+        <div className="app-page-header flex flex-col gap-4 pt-6 pb-4 md:flex-row md:items-center md:justify-between md:pt-8 md:pb-6 xl:pt-9 xl:pb-7">
           <div className="flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 4 }}>
             <h1 className="font-heading text-3xl md:text-[40px] leading-tight font-bold text-white m-0">
               Home
@@ -199,13 +206,12 @@ const Dashboard = () => {
               Deep dive into your strategy and find the winning moves.
             </p>
           </div>
-          <div className="flex items-center" style={{ gap: 24 }}>
+          <div className="flex w-full flex-wrap items-center justify-center gap-4 md:w-auto md:justify-end xl:gap-6">
             {/* Search */}
-            <div className="relative">
+            <div className="relative w-full md:w-[360px] xl:w-[425px]">
               <div
-                className="relative overflow-hidden flex items-center z-30"
+                className="relative z-30 flex w-full items-center overflow-hidden"
                 style={{
-                  width: 425,
                   border: '1px solid rgba(255,255,255,0.15)',
                   borderRadius: 16,
                   padding: '12px 16px',
@@ -274,7 +280,7 @@ const Dashboard = () => {
             {/* Settings */}
             <button
               onClick={() => setShowSettingsModal(true)}
-              className="flex items-center justify-center cursor-pointer transition-colors hover:bg-white/5"
+              className="hidden md:flex items-center justify-center cursor-pointer transition-colors hover:bg-white/5"
               style={{
                 width: 44,
                 height: 44,
@@ -290,15 +296,15 @@ const Dashboard = () => {
         </div>
 
         {/* ── Content ── */}
-        <div className="flex flex-col px-4 pb-8 md:px-11 md:pb-9 gap-8 md:gap-12">
+        <div className="app-page-section flex flex-col gap-8 pb-8 md:gap-12 md:pb-10 xl:pb-12">
           {/* ── Top Cards Row ── */}
           <div
-            className="grid grid-cols-1 lg:grid-cols-4"
+            className="dashboard-top-grid"
             style={{ gap: 26 }}
           >
             {/* Analysis Card (spans 2 cols) */}
             <GlassCard
-              className="flex flex-col lg:col-span-2"
+              className="dashboard-top-grid__wide flex flex-col"
               style={{ padding: 25, gap: 22 }}
               glowPositions={['top-left', 'bottom-right']}
             >
@@ -531,7 +537,7 @@ const Dashboard = () => {
           {/* ── Chess Opening Courses ── */}
           <div className="flex flex-col" style={{ gap: 24 }}>
             {/* Section header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h2
                 style={{
                   fontFamily: 'var(--font-heading)',
@@ -563,22 +569,19 @@ const Dashboard = () => {
 
             {/* Courses Grid */}
             <div
-              className="grid grid-cols-1 xl:grid-cols-2"
+              className="opening-course-grid"
               style={{ gap: 26 }}
             >
               {displayCourses.map((course) => (
                 <GlassCard
                   key={course.courseId}
-                  className="flex"
-                  style={{ padding: 17, gap: 16 }}
+                  className="featured-course-card"
                   glowPositions={[]}
                 >
                   {/* Chessboard thumbnail */}
                   <div
-                    className="shrink-0 hidden xl:block"
+                    className="featured-course-board"
                     style={{
-                      width: 220,
-                      alignSelf: 'flex-start',
                       borderRadius: 16,
                       overflow: 'hidden',
                       border: '1px solid rgba(255,255,255,0.1)',
@@ -589,21 +592,22 @@ const Dashboard = () => {
                       boardWidth={220}
                       boardOrientation={course.boardOrientation}
                       arePiecesDraggable={false}
-                      customDarkSquareStyle={{ backgroundColor: '#c8a379' }}
-                      customLightSquareStyle={{ backgroundColor: '#f2e6ce' }}
+                      showBoardNotation={false}
+                      customDarkSquareStyle={{ backgroundColor: '#8B5CF6' }}
+                      customLightSquareStyle={{ backgroundColor: '#f2ebfb' }}
                     />
                   </div>
 
                   {/* Card content */}
-                  <div className="flex-1 flex flex-col justify-between relative" style={{ minWidth: 0, gap: 20 }}>
-                    <div className="flex flex-col" style={{ gap: 22 }}>
+                  <div className="featured-course-content relative" style={{ gap: 20 }}>
+                    <div className="featured-course-meta" style={{ gap: 22 }}>
                       {/* Title + Lines badge row */}
-                      <div className="flex" style={{ gap: 16 }}>
-                        <div className="flex-1 flex flex-col" style={{ gap: 8, minWidth: 0 }}>
-                          <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: 24, lineHeight: '32px', fontWeight: 600, color: '#fff', margin: 0 }}>
+                      <div className="featured-course-header">
+                        <div className="featured-course-copy" style={{ gap: 8 }}>
+                          <h4 className="featured-course-title">
                             {course.name}
                           </h4>
-                          <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: '20px', fontWeight: 400, color: 'rgba(255,255,255,0.6)', margin: 0 }}>
+                          <p className="featured-course-description">
                             {course.description}
                           </p>
                         </div>
@@ -640,15 +644,15 @@ const Dashboard = () => {
                     </div>
 
                     {/* CTA row */}
-                    <GlassPill className="flex items-center" style={{ padding: 13, gap: 12 }}>
-                      <div className="flex-1 flex flex-col" style={{ gap: 4, minWidth: 0 }}>
+                    <GlassPill className="featured-course-cta" style={{ padding: 13 }}>
+                      <div className="featured-course-cta-copy">
                         <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: '20px', fontWeight: 600, color: '#fff' }}>{course.cta}</span>
                         <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, lineHeight: '16px', fontWeight: 400, color: 'rgba(255,255,255,0.7)' }}>{course.ctaSub}</span>
                       </div>
                       {course.hasPrimaryButton ? (
                         <button
                           onClick={() => navigate(`/course/${course.courseId}`)}
-                          className="flex items-center justify-center cursor-pointer"
+                          className="featured-course-cta-button flex items-center justify-center cursor-pointer"
                           style={{
                             borderRadius: 12,
                             backgroundImage: 'linear-gradient(127deg, #dab9ff 0%, #bb86fc 100%)',
@@ -666,7 +670,7 @@ const Dashboard = () => {
                       ) : (
                         <button
                           onClick={() => navigate(`/course/${course.courseId}`)}
-                          className="flex items-center justify-center cursor-pointer"
+                          className="featured-course-cta-button flex items-center justify-center cursor-pointer"
                           style={{
                             width: 38,
                             height: 40,
@@ -681,6 +685,12 @@ const Dashboard = () => {
                         </button>
                       )}
                     </GlassPill>
+                    <Link
+                      to={`/course/${course.courseId}`}
+                      className="featured-course-mobile-link mt-1 pt-3 border-t border-white/10"
+                    >
+                      {course.coveragePercent > 0 ? 'Resume line →' : 'Try the first line →'}
+                    </Link>
                   </div>
                 </GlassCard>
               ))}
@@ -690,7 +700,7 @@ const Dashboard = () => {
 
         {/* ── Settings Modal ── */}
         {showSettingsModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
             <div className="bg-[#1b1c1d] border border-white/10 rounded-2xl w-full max-w-[500px] shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
               <div className="flex items-center justify-between p-4 border-b border-white/5 bg-[#161718]">
                 <div className="flex items-center gap-3 text-white font-bold text-lg">
@@ -755,7 +765,7 @@ const Dashboard = () => {
         )}
 
         {/* ── FAQ Section ── */}
-        <div className="px-4 pb-12 md:px-11 md:pb-16 flex flex-col gap-8">
+        <div className="app-page-footer flex flex-col gap-8 pb-12 md:pb-16">
           <div className="flex flex-col items-center text-center gap-4 mb-4">
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 32, lineHeight: '40px', fontWeight: 700, color: '#e3e2e3', margin: 0 }}>
               Frequently Asked Questions

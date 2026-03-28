@@ -5,9 +5,10 @@ import chesskonLogo from '../assets/chesskon-logo.svg';
 import heartSupportIcon from '../assets/heart support.svg';
 import { NavHomeIcon, NavLearnOpeningsIcon, NavDailyPuzzleIcon, NavPuzzlesIcon, NavGameAnalysisIcon, NavFeedbackIcon } from './icons/NavIcons';
 
-const Sidebar = () => {
+const Sidebar = ({ mobileMenuAction = null }) => {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const MobileMenuActionIcon = mobileMenuAction?.icon || null;
 
   const links = [
     { name: 'Home', path: '/', icon: NavHomeIcon, exact: true },
@@ -22,10 +23,8 @@ const Sidebar = () => {
     <>
     {/* ── DESKTOP SIDEBAR ── */}
     <aside
-      className="hidden lg:flex flex-col justify-between shrink-0 sticky top-0 z-40"
+      className="hidden xl:flex xl:w-[264px] 2xl:w-[288px] flex-col justify-between shrink-0 sticky top-0 z-40 h-screen"
       style={{
-        width: 300,
-        height: '100vh',
         backgroundColor: 'var(--bg-sidebar)',
         padding: 16,
       }}
@@ -261,7 +260,7 @@ const Sidebar = () => {
     </aside>
 
     {/* ── MOBILE HEADER (Matches Inspiration) ── */}
-    <header className="lg:hidden flex items-center justify-between w-full px-4 py-3 bg-[#121314] sticky top-0 z-50 border-b border-white/10 shrink-0">
+    <header className="xl:hidden flex items-center justify-between w-full px-4 py-3 bg-[#121314] sticky top-0 z-50 border-b border-white/10 shrink-0">
       <Link to="/" className="flex items-center gap-2 text-decoration-none">
         <img src={chesskonLogo} alt="ChessKon" className="w-6 h-6 filter drop-shadow opacity-90" />
         <span className="font-bold text-white tracking-wide" style={{ fontFamily: 'var(--font-logo)', fontSize: '20px', color: '#fff' }}>
@@ -281,7 +280,7 @@ const Sidebar = () => {
 
     {/* ── MOBILE MENU OVERLAY ── */}
     {isMobileMenuOpen && (
-      <div className="lg:hidden fixed inset-0 z-[100] bg-[#121314] flex flex-col">
+      <div className="xl:hidden fixed inset-0 z-[100] bg-[#121314] flex flex-col">
         <div className="flex items-center justify-between w-full px-4 py-3 border-b border-white/10">
           <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-2">
             <img src={chesskonLogo} alt="ChessKon" className="w-6 h-6" />
@@ -295,6 +294,29 @@ const Sidebar = () => {
         </div>
         
         <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-2">
+          {mobileMenuAction && (
+            <button
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                mobileMenuAction.onClick?.();
+              }}
+              className="flex items-center gap-4 px-4 py-4 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/5 transition-colors text-left mb-2"
+            >
+              {MobileMenuActionIcon && (
+                <MobileMenuActionIcon className="w-5 h-5 text-[#dab9ff] shrink-0" />
+              )}
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-bold text-white">
+                  {mobileMenuAction.label}
+                </span>
+                {mobileMenuAction.description && (
+                  <span className="text-xs text-neutral-400">
+                    {mobileMenuAction.description}
+                  </span>
+                )}
+              </div>
+            </button>
+          )}
           {links.map((link) => {
             const isActive = link.exact
               ? location.pathname === link.path

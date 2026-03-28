@@ -93,7 +93,7 @@ const Donation = () => {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row select-none" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+    <div className="flex flex-col xl:flex-row select-none" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
       <SEO title="Support Us" description="Support Chesskon's mission to keep powerful chess opening training and Stockfish analysis 100% free forever." />
       <Sidebar />
       <main
@@ -559,8 +559,10 @@ const Donation = () => {
 
               {/* Support button */}
               <a
-                href="mailto:support@chesskon.com"
-                className="hover:-translate-y-1 hover:shadow-[0_8px_20px_-6px_rgba(218,185,255,0.6)] transition-all duration-300"
+                href="https://ko-fi.com/chesskon"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:-translate-y-1 hover:shadow-[0_8px_20px_-6px_rgba(255,94,91,0.6)] transition-all duration-300"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -568,19 +570,19 @@ const Donation = () => {
                   gap: 10,
                   padding: '14px 32px',
                   borderRadius: 9999,
-                  backgroundImage: 'linear-gradient(135deg, #dab9ff 0%, #bb86fc 100%)',
+                  backgroundColor: '#FF5E5B',
                   border: 'none',
                   cursor: 'pointer',
                   fontFamily: 'var(--font-heading)',
                   fontWeight: 700,
                   fontSize: 16,
-                  color: '#2a0053',
+                  color: '#ffffff',
                   marginBottom: 16,
                   textDecoration: 'none',
                 }}
               >
-                <span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" color="#ffffff" fill="none" viewBox="0 0 24 24"><path d="M2 12C2 8.22876 2 6.34315 3.17157 5.17157C4.34315 4 6.22876 4 10 4H14C17.7712 4 19.6569 4 20.8284 5.17157C22 6.34315 22 8.22876 22 12C22 15.7712 22 17.6569 20.8284 18.8284C19.6569 20 17.7712 20 14 20H10C6.22876 20 4.34315 20 3.17157 18.8284C2 17.6569 2 15.7712 2 12Z" stroke="#2a0053" stroke-width="2"></path><path d="M6 8L8.1589 9.79908C9.99553 11.3296 10.9139 12.0949 12 12.0949C13.0861 12.0949 14.0045 11.3296 15.8411 9.79908L18 8" stroke="#2a0053" stroke-width="1.5" stroke-linecap="round"></path></svg></span>
-                Email us to Donate
+                <img src="https://storage.ko-fi.com/cdn/cup-border.png" alt="Ko-fi" style={{ width: 24, height: 24, filter: 'brightness(0) invert(1)' }} />
+                Support us on Ko-fi
               </a>
 
               <p
@@ -592,7 +594,7 @@ const Donation = () => {
                   margin: '0 0 48px',
                 }}
               >
-                As an open platform, we process all generous donations manually. Please reach out to <a href="mailto:support@chesskon.com" style={{ color: '#dab9ff', textDecoration: 'none', fontWeight: 'bold' }}>support@chesskon.com</a> to arrange your contribution.
+                Every contribution directly fuels our servers and high-performance engine analysis. Visit our <a href="https://ko-fi.com/chesskon" target="_blank" rel="noopener noreferrer" style={{ color: '#dab9ff', textDecoration: 'none', fontWeight: 'bold' }}>Ko-fi page</a> to support the crusade.
               </p>
 
               {/* Divider + Top Donors */}

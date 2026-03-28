@@ -19,7 +19,7 @@ const PolicySection = ({ title, date, children }) => (
 
 const About = () => {
   return (
-    <div className="flex flex-col lg:flex-row" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
+    <div className="flex flex-col xl:flex-row" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
       <SEO title="About Us" description="About ChessKon and Acknowledgements." />
       <Sidebar />
 

@@ -36,21 +36,58 @@ const PageLoader = () => (
 
 function App() {
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/courses" element={<Courses />} />
-        <Route path="/analysis" element={<Analysis />} />
-        <Route path="/puzzles" element={<PuzzlePage />} />
-        <Route path="/practice" element={<PuzzlePage />} />
-        <Route path="/course/:courseId" element={<ChessTrainer />} />
-        <Route path="/donate" element={<Donation />} />
-        <Route path="/terms" element={<TermsOfService />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/privacy" element={<Privacy />} />
-        <Route path="/feedback" element={<Feedback />} />
-      </Routes>
-    </Suspense>
+    <>
+      <a
+        href="https://ko-fi.com/chesskon"
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          position: 'fixed',
+          bottom: '80px',
+          right: '32px',
+          zIndex: 99999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: '56px',
+          height: '56px',
+          backgroundColor: '#FF5E5B',
+          borderRadius: '50%',
+          boxShadow: '0 4px 14px rgba(255, 94, 91, 0.4)',
+          transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.transform = 'scale(1.1)';
+          e.currentTarget.style.boxShadow = '0 6px 20px rgba(255, 94, 91, 0.6)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.transform = 'scale(1)';
+          e.currentTarget.style.boxShadow = '0 4px 14px rgba(255, 94, 91, 0.4)';
+        }}
+        title="Support us on Ko-fi"
+      >
+        <img
+          src="https://storage.ko-fi.com/cdn/cup-border.png"
+          alt="Ko-fi Logo"
+          style={{ width: '32px', height: '32px' }}
+        />
+      </a>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/courses" element={<Courses />} />
+          <Route path="/analysis" element={<Analysis />} />
+          <Route path="/puzzles" element={<PuzzlePage />} />
+          <Route path="/practice" element={<PuzzlePage />} />
+          <Route path="/course/:courseId" element={<ChessTrainer />} />
+          <Route path="/donate" element={<Donation />} />
+          <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/feedback" element={<Feedback />} />
+        </Routes>
+      </Suspense>
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ import analysisLogo from '../assets/analysis.svg';
 import rotateBoardIcon from '../assets/rotate board.svg';
 import Sidebar from './Sidebar';
 import { PIECE_THEMES, getSavedTheme, saveTheme, buildCustomPieces, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
+import { playMoveSound, playSound } from '../utils/audio';
 
 const OPENINGS_LIST = [
   { id: 'scotch', name: 'Scotch Game' },
@@ -42,7 +43,7 @@ const OPENINGS_LIST = [
   { id: 'stafford-gambit', name: 'Stafford Gambit' },
   { id: 'englund-gambit', name: 'Englund Gambit' },
   { id: 'ponziani', name: 'Ponziani Opening' },
-  { id: 'alien', name: 'Alien Gambit' },
+
   { id: 'jobava-london', name: 'Jobava London' },
   { id: 'kings-indian', name: "King's Indian" },
 ];
@@ -153,11 +154,50 @@ const Analysis = () => {
     saveBoardTheme(themeId);
   };
 
+  const [rightClickedSquares, setRightClickedSquares] = useState({});
+
+  const onSquareRightClick = (square) => {
+    setRightClickedSquares(prev => {
+      const newSquares = { ...prev };
+      if (newSquares[square]) {
+        delete newSquares[square];
+      } else {
+        newSquares[square] = { backgroundColor: 'rgba(235, 97, 80, 0.8)' };
+      }
+      return newSquares;
+    });
+  };
+
+  const onSquareClick = () => {
+    setRightClickedSquares({});
+  };
+
   const moveListRef = useRef(null);
   const boardWrapRef = useRef(null);
   const boardSizeRef = useRef(0);
   const hybridDebounceRef = useRef(null);
   const abortControllerRef = useRef(null);
+  const prevMoveIndexRef = useRef(currentMoveIndex);
+
+  useEffect(() => {
+    setRightClickedSquares({});
+    if (reportData && currentMoveIndex !== prevMoveIndexRef.current) {
+      if (currentMoveIndex > prevMoveIndexRef.current) {
+        const move = reportData.history[currentMoveIndex];
+        if (move) {
+          try {
+            const fenBefore = currentMoveIndex === 0 ? reportData.initialFen : reportData.history[currentMoveIndex - 1].fen;
+            const temp = new Chess(fenBefore);
+            const mv = temp.move(move.san);
+            playMoveSound(temp, mv);
+          } catch(e) {}
+        }
+      } else {
+        try { playSound('move'); } catch(e) {}
+      }
+    }
+    prevMoveIndexRef.current = currentMoveIndex;
+  }, [currentMoveIndex, reportData]);
 
   useEffect(() => {
     return () => {
@@ -254,9 +294,9 @@ const Analysis = () => {
     const updateSize = () => {
       const vh = window.innerHeight;
       const vw = window.innerWidth;
-      // Side panel ~400px + left sidebar ~300px on desktop (lg: 1024px)
+      // Side panel plus the desktop sidebar, which now appears at xl and scales by breakpoint.
       const sidePanelW = vw >= 768 ? 400 : 0;
-      const leftSidebarW = vw >= 1024 ? 300 : 0;
+      const leftSidebarW = vw >= 1536 ? 288 : vw >= 1280 ? 264 : 0;
       const availableW = vw - sidePanelW - leftSidebarW - 60; // 60px for eval bar + padding
       const availableH = vh - 56; // 56px for player bars
       const nextSize = Math.max(300, Math.floor(Math.min(availableW, availableH) * 0.95)); // 5% smaller
@@ -385,17 +425,18 @@ const Analysis = () => {
   };
 
   const highlightSquares = useMemo(() => {
-    if (!activeMove) return {};
+    if (!activeMove) return rightClickedSquares;
     const catKey = activeMove.category?.toLowerCase();
     const ui = CATEGORY_UI[catKey];
-    if (!ui) return {};
+    if (!ui) return rightClickedSquares;
     const highlightColor = ui.hex;
     const softFill = `${highlightColor}33`;
     return {
-      [activeMove.from]: { boxShadow: `inset 0 0 0 3px ${highlightColor}`, backgroundColor: softFill },
-      [activeMove.to]: { boxShadow: `inset 0 0 0 3px ${highlightColor}`, backgroundColor: softFill }
+      ...rightClickedSquares,
+      [activeMove.from]: { boxShadow: `inset 0 0 0 3px ${highlightColor}`, backgroundColor: softFill, ...(rightClickedSquares[activeMove.from] || {}) },
+      [activeMove.to]: { boxShadow: `inset 0 0 0 3px ${highlightColor}`, backgroundColor: softFill, ...(rightClickedSquares[activeMove.to] || {}) }
     };
-  }, [activeMove]);
+  }, [activeMove, rightClickedSquares]);
 
   const moveArrow = useMemo(() => {
     if (!activeMove) return [];
@@ -710,6 +751,8 @@ const Analysis = () => {
                   customArrows={moveArrow}
                   customPieces={customPieces}
                   boardWidth={boardSize || 520}
+                  onSquareRightClick={onSquareRightClick}
+                  onSquareClick={onSquareClick}
                 />
                 {renderBoardBadge()}
               </div>
