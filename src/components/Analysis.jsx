@@ -697,7 +697,10 @@ const Analysis = () => {
      ══════════════════════════════════════════════ */
   return (
     <div className="analysis-root flex flex-col md:flex-row h-screen text-white overflow-hidden">
-      <SEO title="Analysis Board" description="Analyze your games with the power of Stockfish 18 running locally in your browser." />
+      <SEO
+        title="Chess Game Analysis with Stockfish 18"
+        description="Analyze chess games free in your browser with Stockfish 18, PGN import, and account lookup for Chess.com and Lichess on ChessKon."
+      />
       <Sidebar />
 
       {/* ── BOARD AREA ── */}

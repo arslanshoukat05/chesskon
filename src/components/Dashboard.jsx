@@ -149,6 +149,67 @@ const Dashboard = () => {
     return combined.slice(0, 4);
   }, []);
 
+  const homeStructuredData = React.useMemo(() => {
+    const siteUrl = 'https://chesskon.com';
+    const featuredCourseIds = ['italian', 'qgd', 'caro-kann', 'sicilian'];
+    const featuredCourses = featuredCourseIds
+      .map((id) => ALL_COURSES.find((course) => course.id === id))
+      .filter(Boolean);
+    const faqEntries = [
+      {
+        question: 'Is Chesskon really 100% free?',
+        answer: 'Yes. ChessKon has no premium subscription, no hidden fees, and no ads, so anyone can train chess for free.',
+      },
+      {
+        question: 'Do I need to create an account?',
+        answer: 'No account is required. ChessKon saves your opening progress and board preferences locally in your browser.',
+      },
+      {
+        question: 'How does the Opening Trainer work?',
+        answer: 'The opening trainer is interactive. You play the moves on the board, ChessKon responds with the planned line, and you build repetition with practical move-by-move training.',
+      },
+      {
+        question: 'What engine powers the Game Analysis?',
+        answer: 'ChessKon uses a browser-based WebAssembly build of Stockfish for fast game analysis directly on your device.',
+      },
+    ];
+
+    return [
+      {
+        '@type': 'FAQPage',
+        mainEntity: faqEntries.map((entry) => ({
+          '@type': 'Question',
+          name: entry.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: entry.answer,
+          },
+        })),
+      },
+      {
+        '@type': 'ItemList',
+        name: 'Featured Chess Opening Courses',
+        itemListOrder: 'https://schema.org/ItemListOrderAscending',
+        numberOfItems: featuredCourses.length,
+        itemListElement: featuredCourses.map((course, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          item: {
+            '@type': 'Course',
+            name: course.title,
+            description: course.description,
+            url: `${siteUrl}${course.to}`,
+            provider: {
+              '@type': 'Organization',
+              name: 'ChessKon',
+              url: siteUrl,
+            },
+          },
+        })),
+      },
+    ];
+  }, []);
+
   // Settings State
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [pieceTheme, setPieceTheme] = useState(getSavedTheme());
@@ -185,7 +246,11 @@ const Dashboard = () => {
 
   return (
     <div className="app-shell select-none">
-      <SEO title="Home" description="Chesskon is a heavily optimized, 100% free chess training platform. Master openings and analyze games." />
+      <SEO
+        title="Free Chess Opening Trainer, Puzzles & Analysis"
+        description="ChessKon is a free chess training platform with interactive opening courses, Stockfish 18 game analysis, daily puzzles, and practical tools to improve faster."
+        structuredData={homeStructuredData}
+      />
       <Sidebar
         mobileMenuAction={{
           label: 'System Settings',

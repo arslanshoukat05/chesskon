@@ -420,6 +420,43 @@ const Courses = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterColor, setFilterColor] = useState('all');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const coursesStructuredData = React.useMemo(() => {
+    const siteUrl = 'https://chesskon.com';
+    const itemListId = `${siteUrl}/courses#course-list`;
+
+    return [
+      {
+        '@type': 'CollectionPage',
+        name: 'Chess Opening Courses',
+        url: `${siteUrl}/courses`,
+        description: 'Study free interactive chess opening courses on ChessKon and train practical lines for both White and Black.',
+        mainEntity: {
+          '@id': itemListId,
+        },
+      },
+      {
+        '@type': 'ItemList',
+        '@id': itemListId,
+        name: 'ChessKon Opening Course Catalog',
+        numberOfItems: courses.length,
+        itemListElement: courses.map((course, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          item: {
+            '@type': 'Course',
+            name: course.title,
+            description: course.description,
+            url: `${siteUrl}${course.to}`,
+            provider: {
+              '@type': 'Organization',
+              name: 'ChessKon',
+              url: siteUrl,
+            },
+          },
+        })),
+      },
+    ];
+  }, []);
 
   const enhancedCourses = courses.map((c, i) => {
     try {
@@ -456,7 +493,11 @@ const Courses = () => {
 
   return (
     <div className="app-shell select-none">
-      <SEO title="Opening Courses" description="Explore completely free interactive chess opening repertoires. Master the London System, Sicilian Defense, and more." />
+      <SEO
+        title="Free Chess Opening Courses"
+        description="Study free interactive chess opening courses on the Italian Game, London System, Sicilian Defense, Queen's Gambit, Caro-Kann, and more with ChessKon."
+        structuredData={coursesStructuredData}
+      />
       <Sidebar />
 
       <main className="app-main app-main-scroll styled-scroll">

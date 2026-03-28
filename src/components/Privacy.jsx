@@ -6,7 +6,7 @@ import SEO from './SEO';
 const Privacy = () => {
   return (
     <div className="flex flex-col xl:flex-row" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
-      <SEO title="Privacy Policy" description="Privacy Policy for ChessKon." />
+      <SEO title="Privacy Policy" description="Read the ChessKon privacy policy to understand how data, local storage, and website usage are handled." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto styled-scroll">

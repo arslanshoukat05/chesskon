@@ -33,6 +33,10 @@ const OPENINGS_LIST = [
 
 const PuzzlePage = () => {
     const location = useLocation();
+    const seoTitle = location.pathname === '/practice' ? 'Chess Puzzle Practice' : 'Daily Chess Puzzle';
+    const seoDescription = location.pathname === '/practice'
+        ? 'Practice free chess puzzles on ChessKon with unlimited attempts, fast board interaction, and tactical training.'
+        : 'Solve the daily chess puzzle on ChessKon and sharpen your tactical vision with real positions and instant feedback.';
     const [puzzleData, setPuzzleData] = useState(null);
     const [status, setStatus] = useState('loading'); // loading, ready, playing, solved, failed
     const [errorMessage, setErrorMessage] = useState('');
@@ -276,6 +280,7 @@ const PuzzlePage = () => {
 
     return (
         <div className="flex flex-col md:flex-row h-screen text-white overflow-hidden bg-[#1a1c20]" onContextMenu={e => e.preventDefault()}>
+            <SEO title={seoTitle} description={seoDescription} />
             {/* ── LEFT SIDEBAR ── */}
             <Sidebar />
 

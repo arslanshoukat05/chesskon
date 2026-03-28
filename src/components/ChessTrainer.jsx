@@ -7,6 +7,7 @@ import { Settings, Lightbulb, ChevronLeft, ChevronRight, BookOpen, Target, Flame
 
 import { openingsByCourse } from '../data/openingsByCourse';
 import Sidebar from './Sidebar';
+import { courses as COURSE_CATALOG } from './Courses';
 import { getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 import { getMoveExplanation } from '../utils/chessExplanations';
 import { playMoveSound, playIncorrectSound } from '../utils/audio';
@@ -46,6 +47,61 @@ const OPENINGS_LIST = [
 const ChessTrainer = () => {
     const { courseId } = useParams();
     const courseName = OPENINGS_LIST.find(o => o.id === courseId)?.name || (courseId ? courseId.charAt(0).toUpperCase() + courseId.slice(1) : 'Learn');
+    const courseMeta = React.useMemo(() => COURSE_CATALOG.find((course) => course.id === courseId), [courseId]);
+    const coursePath = courseMeta?.to || (courseId ? `/course/${courseId}` : '/courses');
+    const trainerDescription = courseMeta?.description
+        ? `Train the ${courseMeta.title} with interactive move-by-move repetition on ChessKon. ${courseMeta.description}`
+        : (
+            courseName
+                ? `Train the ${courseName} with interactive move-by-move repetition, opening ideas, and practical lines on ChessKon.`
+                : 'Train chess openings with interactive move-by-move repetition, practical lines, and hands-on board work on ChessKon.'
+        );
+    const trainerStructuredData = React.useMemo(() => {
+        if (!courseId) return null;
+
+        const siteUrl = 'https://chesskon.com';
+        const courseTitle = courseMeta?.title || courseName;
+        const courseDescription = courseMeta?.description || `Interactive ${courseTitle} opening training with practical lines on ChessKon.`;
+        const courseUrl = `${siteUrl}${coursePath}`;
+
+        return [
+            {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                    {
+                        '@type': 'ListItem',
+                        position: 1,
+                        name: 'Home',
+                        item: `${siteUrl}/`,
+                    },
+                    {
+                        '@type': 'ListItem',
+                        position: 2,
+                        name: 'Courses',
+                        item: `${siteUrl}/courses`,
+                    },
+                    {
+                        '@type': 'ListItem',
+                        position: 3,
+                        name: courseTitle,
+                        item: courseUrl,
+                    },
+                ],
+            },
+            {
+                '@type': 'Course',
+                name: courseTitle,
+                description: courseDescription,
+                url: courseUrl,
+                provider: {
+                    '@type': 'Organization',
+                    name: 'ChessKon',
+                    url: siteUrl,
+                },
+                learningResourceType: 'Interactive chess opening trainer',
+            },
+        ];
+    }, [courseId, courseMeta, courseName, coursePath]);
     const openings = openingsByCourse[courseId] || openingsByCourse.scotch;
     const gameRef = useRef(new Chess());
     const [fen, setFen] = useState(() => new Chess().fen());
@@ -695,7 +751,12 @@ const ChessTrainer = () => {
 
     return (
         <div className="flex flex-col md:flex-row h-screen w-full overflow-hidden bg-[#121314]" onContextMenu={e => e.preventDefault()}>
-            <SEO title={courseName ? `${courseName} Trainer` : 'Trainer'} description="Master this chess opening by playing moves via hands-on spaced repetition." />
+      <SEO
+        title={courseName ? `${courseName} Opening Trainer` : 'Chess Opening Trainer'}
+        description={trainerDescription}
+        canonicalPath={coursePath}
+        structuredData={trainerStructuredData}
+      />
             <Sidebar />
 
             {/* ── BOARD AREA ── */}
