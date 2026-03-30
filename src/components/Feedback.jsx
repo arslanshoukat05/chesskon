@@ -56,7 +56,7 @@ const Feedback = () => {
 
   return (
     <div className="flex flex-col xl:flex-row select-none" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
-      <SEO title="Contact ChessKon" description="Contact the ChessKon team to share bug reports, feature requests, feedback, or general questions about the platform." />
+      <SEO title="Contact Chesskon" description="Contact the Chesskon team to share bug reports, feature requests, feedback, or general questions about the platform." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto styled-scroll">

@@ -8,7 +8,7 @@ import { Settings, Lightbulb, ChevronLeft, ChevronRight, BookOpen, Target, Flame
 import { openingsByCourse } from '../data/openingsByCourse';
 import Sidebar from './Sidebar';
 import { courses as COURSE_CATALOG } from './Courses';
-import { getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
+import { SHARED_CHESSBOARD_PROPS, getSavedTheme, saveTheme, buildCustomPieces, PIECE_THEMES, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 import { getMoveExplanation } from '../utils/chessExplanations';
 import { playMoveSound, playIncorrectSound } from '../utils/audio';
 
@@ -50,18 +50,18 @@ const ChessTrainer = () => {
     const courseMeta = React.useMemo(() => COURSE_CATALOG.find((course) => course.id === courseId), [courseId]);
     const coursePath = courseMeta?.to || (courseId ? `/course/${courseId}` : '/courses');
     const trainerDescription = courseMeta?.description
-        ? `Train the ${courseMeta.title} with interactive move-by-move repetition on ChessKon. ${courseMeta.description}`
+        ? `Train the ${courseMeta.title} with interactive move-by-move repetition on Chesskon. ${courseMeta.description}`
         : (
             courseName
-                ? `Train the ${courseName} with interactive move-by-move repetition, opening ideas, and practical lines on ChessKon.`
-                : 'Train chess openings with interactive move-by-move repetition, practical lines, and hands-on board work on ChessKon.'
+                ? `Train the ${courseName} with interactive move-by-move repetition, opening ideas, and practical lines on Chesskon.`
+                : 'Train chess openings with interactive move-by-move repetition, practical lines, and hands-on board work on Chesskon.'
         );
     const trainerStructuredData = React.useMemo(() => {
         if (!courseId) return null;
 
         const siteUrl = 'https://chesskon.com';
         const courseTitle = courseMeta?.title || courseName;
-        const courseDescription = courseMeta?.description || `Interactive ${courseTitle} opening training with practical lines on ChessKon.`;
+        const courseDescription = courseMeta?.description || `Interactive ${courseTitle} opening training with practical lines on Chesskon.`;
         const courseUrl = `${siteUrl}${coursePath}`;
 
         return [
@@ -95,7 +95,7 @@ const ChessTrainer = () => {
                 url: courseUrl,
                 provider: {
                     '@type': 'Organization',
-                    name: 'ChessKon',
+                    name: 'Chesskon',
                     url: siteUrl,
                 },
                 learningResourceType: 'Interactive chess opening trainer',
@@ -117,6 +117,7 @@ const ChessTrainer = () => {
     // Line Selection State
     const [currentLineIndex, setCurrentLineIndex] = useState(0);
     const selectedLine = openings[currentLineIndex] ?? null;
+    const selectedLineId = selectedLine?.id ?? `${courseId}-${currentLineIndex}`;
     const steps = React.useMemo(() => selectedLine?.steps ?? [], [selectedLine]);
     const playerColor = selectedLine?.playerColor || 'w';
     const opponentColor = playerColor === 'w' ? 'b' : 'w';
@@ -156,6 +157,7 @@ const ChessTrainer = () => {
     const [selectedSquare, setSelectedSquare] = useState(null);
     const [optionSquares, setOptionSquares] = useState({});
     const [showHint, setShowHint] = useState(false);
+    const [trainerResetKey, setTrainerResetKey] = useState(0);
 
     // Context Menus State
     const [isModeOpen, setIsModeOpen] = useState(false);
@@ -166,6 +168,7 @@ const ChessTrainer = () => {
     const settingsMenuRef = useRef(null);
     const selectLineMenuRef = useRef(null);
     const timeoutIdsRef = useRef(new Set());
+    const openingLeadInRef = useRef('');
 
     const clearScheduledTimeouts = useCallback(() => {
         timeoutIdsRef.current.forEach((timeoutId) => {
@@ -228,6 +231,7 @@ const ChessTrainer = () => {
 
     const resetTrainer = useCallback(() => {
         clearScheduledTimeouts();
+        openingLeadInRef.current = '';
         gameRef.current = new Chess();
         setFen(gameRef.current.fen());
         setMaxPlyReached(0);
@@ -238,26 +242,46 @@ const ChessTrainer = () => {
         setSelectedSquare(null);
         setOptionSquares({});
         setShowHint(false);
+        setTrainerResetKey((value) => value + 1);
     }, [clearScheduledTimeouts]);
 
     // Auto-play initial opponent moves when playing as Black
     useEffect(() => {
-        if (!(currentPlyIndex === 0 && plies.length > 0 && plies[0].color === opponentColor)) {
+        const shouldAutoPlayLeadIn =
+            playerColor === 'b' &&
+            currentPlyIndex === 0 &&
+            maxPlyReached === 0 &&
+            plies.length > 0 &&
+            plies[0].color === 'w';
+
+        if (!shouldAutoPlayLeadIn) {
             return undefined;
         }
 
+        const openingLeadInKey = `${selectedLineId}:${trainerResetKey}`;
+        if (openingLeadInRef.current === openingLeadInKey) {
+            return undefined;
+        }
+
+        openingLeadInRef.current = openingLeadInKey;
         setWaitingForBlack(true);
         const timeoutId = scheduleTimeout(() => {
             const game = gameRef.current;
             const firstPly = plies[0];
+            let move = null;
 
             try {
-                const move = game.move(firstPly.move);
+                move = game.move(firstPly.move);
                 if (move) {
                     playMoveSound(game, move);
                 }
             } catch {
                 // Ignore bad line data and leave the board in a safe state.
+            }
+
+            if (!move) {
+                setWaitingForBlack(false);
+                return;
             }
 
             setFen(game.fen());
@@ -269,7 +293,7 @@ const ChessTrainer = () => {
         return () => {
             cancelScheduledTimeout(timeoutId);
         };
-    }, [cancelScheduledTimeout, currentPlyIndex, opponentColor, plies, scheduleTimeout]);
+    }, [cancelScheduledTimeout, currentPlyIndex, maxPlyReached, playerColor, plies, scheduleTimeout, selectedLineId, trainerResetKey]);
 
     const markLineCompleted = useCallback(() => {
         try {
@@ -752,11 +776,11 @@ const ChessTrainer = () => {
     return (
         <div className="flex flex-col md:flex-row h-screen w-full overflow-hidden bg-[#121314]" onContextMenu={e => e.preventDefault()}>
       <SEO
-        title={courseName ? `${courseName} Opening Trainer` : 'Chess Opening Trainer'}
-        description={trainerDescription}
-        canonicalPath={coursePath}
-        structuredData={trainerStructuredData}
-      />
+          title={courseName ? `${courseName} Opening Trainer` : 'Chess Opening Trainer'}
+          description={trainerDescription}
+          canonicalPath={coursePath}
+          structuredData={trainerStructuredData}
+        />
             <Sidebar />
 
             {/* ── BOARD AREA ── */}
@@ -836,8 +860,9 @@ const ChessTrainer = () => {
                             </div>
                         )}
 
-                        <Chessboard
-                            id="OpeningTrainer"
+              <Chessboard
+                {...SHARED_CHESSBOARD_PROPS}
+                id="OpeningTrainer"
                             position={fen}
                             onPieceDrop={onPieceDrop}
                             onPieceDragBegin={(piece, sourceSquare) => {

@@ -26,19 +26,19 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://chesskon.com/about</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
     <loc>https://chesskon.com/donate</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://chesskon.com/feedback</loc>
+    <loc>https://chesskon.com/terms</loc>
     <changefreq>yearly</changefreq>
-    <priority>0.4</priority>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://chesskon.com/about</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://chesskon.com/privacy</loc>
@@ -46,9 +46,9 @@
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://chesskon.com/terms</loc>
+    <loc>https://chesskon.com/feedback</loc>
     <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://chesskon.com/course/scotch</loc>

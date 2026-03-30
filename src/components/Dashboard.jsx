@@ -4,8 +4,9 @@ import Sidebar from './Sidebar';
 import SEO from './SEO';
 import { Search, Settings, ArrowRight, X, Puzzle, BookOpen } from 'lucide-react';
 import { Chessboard } from 'react-chessboard';
-import { BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, PIECE_THEMES, getSavedTheme, saveTheme, getKnightPreviewUrl } from '../utils/pieceThemes';
+import { BOARD_THEMES, SHARED_CHESSBOARD_PROPS, getSavedBoardTheme, saveBoardTheme, PIECE_THEMES, getSavedTheme, saveTheme, getKnightPreviewUrl } from '../utils/pieceThemes';
 import Footer from './Footer';
+import { HOMEPAGE_DESCRIPTION, HOMEPAGE_TITLE, SITE_NAME, SITE_URL } from '../seo/siteConfig';
 
 import chesscomLogo from '../assets/chess.com-logo.png';
 import lichessLogo from '../assets/lichess logo.png';
@@ -150,7 +151,6 @@ const Dashboard = () => {
   }, []);
 
   const homeStructuredData = React.useMemo(() => {
-    const siteUrl = 'https://chesskon.com';
     const featuredCourseIds = ['italian', 'qgd', 'caro-kann', 'sicilian'];
     const featuredCourses = featuredCourseIds
       .map((id) => ALL_COURSES.find((course) => course.id === id))
@@ -158,19 +158,19 @@ const Dashboard = () => {
     const faqEntries = [
       {
         question: 'Is Chesskon really 100% free?',
-        answer: 'Yes. ChessKon has no premium subscription, no hidden fees, and no ads, so anyone can train chess for free.',
+        answer: 'Yes. Chesskon has no premium subscription, no hidden fees, and no ads, so anyone can train chess for free.',
       },
       {
         question: 'Do I need to create an account?',
-        answer: 'No account is required. ChessKon saves your opening progress and board preferences locally in your browser.',
+        answer: 'No account is required. Chesskon saves your opening progress and board preferences locally in your browser.',
       },
       {
         question: 'How does the Opening Trainer work?',
-        answer: 'The opening trainer is interactive. You play the moves on the board, ChessKon responds with the planned line, and you build repetition with practical move-by-move training.',
+        answer: 'The opening trainer is interactive. You play the moves on the board, Chesskon responds with the planned line, and you build repetition with practical move-by-move training.',
       },
       {
         question: 'What engine powers the Game Analysis?',
-        answer: 'ChessKon uses a browser-based WebAssembly build of Stockfish for fast game analysis directly on your device.',
+        answer: 'Chesskon uses a browser-based WebAssembly build of Stockfish for fast game analysis directly on your device.',
       },
     ];
 
@@ -197,15 +197,15 @@ const Dashboard = () => {
           item: {
             '@type': 'Course',
             name: course.title,
-            description: course.description,
-            url: `${siteUrl}${course.to}`,
-            provider: {
-              '@type': 'Organization',
-              name: 'ChessKon',
-              url: siteUrl,
+              description: course.description,
+              url: `${SITE_URL}${course.to}`,
+              provider: {
+                '@type': 'Organization',
+                name: SITE_NAME,
+                url: SITE_URL,
+              },
             },
-          },
-        })),
+          })),
       },
     ];
   }, []);
@@ -247,8 +247,8 @@ const Dashboard = () => {
   return (
     <div className="app-shell select-none">
       <SEO
-        title="Free Chess Opening Trainer, Puzzles & Analysis"
-        description="ChessKon is a free chess training platform with interactive opening courses, Stockfish 18 game analysis, daily puzzles, and practical tools to improve faster."
+        absoluteTitle={HOMEPAGE_TITLE}
+        description={HOMEPAGE_DESCRIPTION}
         structuredData={homeStructuredData}
       />
       <Sidebar
@@ -265,10 +265,10 @@ const Dashboard = () => {
         <div className="app-page-header flex flex-col gap-4 pt-6 pb-4 md:flex-row md:items-center md:justify-between md:pt-8 md:pb-6 xl:pt-9 xl:pb-7">
           <div className="flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 4 }}>
             <h1 className="font-heading text-3xl md:text-[40px] leading-tight font-bold text-white m-0">
-              Home
+              Chesskon
             </h1>
             <p className="font-body text-xs md:text-sm text-neutral-400 m-0 px-4 md:px-0">
-              Deep dive into your strategy and find the winning moves.
+              Chesskon gives you free chess opening training, Stockfish analysis, and tactical puzzles in one place.
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center justify-center gap-4 md:w-auto md:justify-end xl:gap-6">
@@ -380,11 +380,11 @@ const Dashboard = () => {
                     fontSize: 24,
                     lineHeight: '32px',
                     fontWeight: 600,
-                    color: '#ffffff',
-                    margin: 0,
-                  }}
-                >
-                  Analyze your games with ChessKon
+                  color: '#ffffff',
+                  margin: 0,
+                }}
+              >
+                  Analyze your games with Chesskon
                 </h2>
                 <p
                   style={{
@@ -647,12 +647,11 @@ const Dashboard = () => {
                   <div
                     className="featured-course-board"
                     style={{
-                      borderRadius: 16,
                       overflow: 'hidden',
-                      border: '1px solid rgba(255,255,255,0.1)',
                     }}
                   >
                     <Chessboard
+                      {...SHARED_CHESSBOARD_PROPS}
                       position={course.fen}
                       boardWidth={220}
                       boardOrientation={course.boardOrientation}
@@ -816,7 +815,7 @@ const Dashboard = () => {
                         className={`flex flex-col items-center gap-3 p-3 rounded-xl border transition-all ${pieceTheme === t.id ? 'border-[#8B5CF6] bg-[#8B5CF6]/10 ring-1 ring-[#8B5CF6]' : 'border-white/5 hover:border-white/20 bg-[#161718] hover:bg-[#1a1c20]'}`}
                       >
                         <div className="h-10 flex items-center justify-center">
-                          <img src={getKnightPreviewUrl(t.id)} alt={t.label} className="h-full object-contain filter drop-shadow-md" />
+                          <img src={getKnightPreviewUrl(t.id)} alt={t.label} className="h-full object-contain" />
                         </div>
                         <span className="text-xs font-bold text-neutral-300 truncate w-full text-center">{t.label}</span>
                       </button>

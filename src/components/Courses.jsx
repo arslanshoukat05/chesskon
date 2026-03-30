@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import SEO from './SEO';
 import { Link } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
+import { SHARED_CHESSBOARD_PROPS } from '../utils/pieceThemes.jsx';
 import { Filter, Search, ArrowRight, Settings } from 'lucide-react';
 import Sidebar from './Sidebar';
 import Footer from './Footer';
@@ -337,12 +338,11 @@ const CourseCard = ({ course }) => (
   <GlassCard className="course-catalog-card hover:scale-[1.01] transition-transform duration-300">
     {/* Chessboard thumbnail */}
     <div
-      className="course-catalog-board relative shrink-0 rounded-xl overflow-hidden"
+      className="course-catalog-board relative shrink-0 overflow-hidden"
     >
-      {/* Overlay border */}
-      <div className="absolute inset-0 pointer-events-none" style={{ border: '1px solid rgba(255,255,255,0.6)', mixBlendMode: 'overlay', borderRadius: 'inherit', zIndex: 1 }} />
       <div className="w-full h-full">
         <Chessboard
+          {...SHARED_CHESSBOARD_PROPS}
           position={course.fen}
           boardOrientation={course.color}
           arePiecesDraggable={false}
@@ -429,7 +429,7 @@ const Courses = () => {
         '@type': 'CollectionPage',
         name: 'Chess Opening Courses',
         url: `${siteUrl}/courses`,
-        description: 'Study free interactive chess opening courses on ChessKon and train practical lines for both White and Black.',
+        description: 'Study free interactive chess opening courses on Chesskon and train practical lines for both White and Black.',
         mainEntity: {
           '@id': itemListId,
         },
@@ -437,7 +437,7 @@ const Courses = () => {
       {
         '@type': 'ItemList',
         '@id': itemListId,
-        name: 'ChessKon Opening Course Catalog',
+        name: 'Chesskon Opening Course Catalog',
         numberOfItems: courses.length,
         itemListElement: courses.map((course, index) => ({
           '@type': 'ListItem',
@@ -449,7 +449,7 @@ const Courses = () => {
             url: `${siteUrl}${course.to}`,
             provider: {
               '@type': 'Organization',
-              name: 'ChessKon',
+              name: 'Chesskon',
               url: siteUrl,
             },
           },
@@ -495,7 +495,7 @@ const Courses = () => {
     <div className="app-shell select-none">
       <SEO
         title="Free Chess Opening Courses"
-        description="Study free interactive chess opening courses on the Italian Game, London System, Sicilian Defense, Queen's Gambit, Caro-Kann, and more with ChessKon."
+        description="Study free interactive chess opening courses on the Italian Game, London System, Sicilian Defense, Queen's Gambit, Caro-Kann, and more with Chesskon."
         structuredData={coursesStructuredData}
       />
       <Sidebar />

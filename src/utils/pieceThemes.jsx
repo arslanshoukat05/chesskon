@@ -41,15 +41,42 @@ export const saveTheme = (themeId) => {
 
 const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
 
+export const SHARED_CHESSBOARD_PROPS = {
+  animationDuration: 220,
+  snapToCursor: true,
+  customBoardStyle: {
+    border: 'none',
+    borderRadius: '0px',
+    boxShadow: 'none',
+    outline: 'none',
+    background: 'transparent'
+  },
+  customDropSquareStyle: {
+    backgroundColor: 'rgba(218, 185, 255, 0.2)',
+    boxShadow: 'inset 0 0 0 2px rgba(218, 185, 255, 0.58)',
+    transition: 'background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease'
+  }
+};
+
 export const buildCustomPieces = (themeId) => {
   const pieces = {};
   PIECE_CODES.forEach((code) => {
     const url = `${BASE}/${themeId}/${code}.svg`;
-    pieces[code] = ({ squareWidth }) => (
+    pieces[code] = ({ squareWidth, isDragging = false, square }) => (
       <img
         src={url}
         alt={code}
-        style={{ width: squareWidth, height: squareWidth }}
+        className={`board-piece-sprite${isDragging ? ' is-dragging' : ''}`}
+        data-piece-code={code}
+        data-piece-square={square}
+        draggable={false}
+        style={{
+          width: squareWidth,
+          height: squareWidth,
+          transform: isDragging ? 'scale(1.08)' : 'scale(1)',
+          filter: 'none',
+          transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
+        }}
       />
     );
   });

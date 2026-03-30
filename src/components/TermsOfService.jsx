@@ -6,7 +6,7 @@ import SEO from './SEO';
 const TermsOfService = () => {
   return (
     <div className="flex flex-col xl:flex-row" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
-      <SEO title="Terms of Service" description="Read the ChessKon terms of service for the rules, responsibilities, and usage terms of the platform." />
+      <SEO title="Terms of Service" description="Read the Chesskon terms of service for the rules, responsibilities, and usage terms of the platform." />
       <Sidebar />
 
       <main className="flex-1 flex flex-col overflow-y-auto styled-scroll">

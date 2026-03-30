@@ -94,7 +94,7 @@ const Donation = () => {
 
   return (
     <div className="flex flex-col xl:flex-row select-none" style={{ minHeight: '100vh', backgroundColor: 'var(--bg-root)', color: '#fff' }}>
-      <SEO title="Support ChessKon" description="Support ChessKon's mission to keep free chess opening training, Stockfish analysis, and puzzle practice available to everyone." />
+      <SEO title="Support Chesskon" description="Support Chesskon's mission to keep free chess opening training, Stockfish analysis, and puzzle practice available to everyone." />
       <Sidebar />
       <main
         className="flex-1 overflow-y-auto styled-scroll"

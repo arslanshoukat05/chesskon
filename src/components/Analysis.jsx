@@ -13,7 +13,7 @@ import FetchGames from './FetchGames';
 import analysisLogo from '../assets/analysis.svg';
 import rotateBoardIcon from '../assets/rotate board.svg';
 import Sidebar from './Sidebar';
-import { PIECE_THEMES, getSavedTheme, saveTheme, buildCustomPieces, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
+import { PIECE_THEMES, SHARED_CHESSBOARD_PROPS, getSavedTheme, saveTheme, buildCustomPieces, getKnightPreviewUrl, BOARD_THEMES, getSavedBoardTheme, saveBoardTheme, getBoardColors } from '../utils/pieceThemes.jsx';
 import { playMoveSound, playSound } from '../utils/audio';
 
 const OPENINGS_LIST = [
@@ -424,6 +424,29 @@ const Analysis = () => {
     }
   };
 
+  const getBoardPixelSize = () => boardWrapRef.current?.clientWidth || boardSize || 520;
+
+  const getSquareMetrics = useCallback((square, renderedBoardSize = getBoardPixelSize()) => {
+    if (!square || square.length < 2) return null;
+
+    const fileIndex = 'abcdefgh'.indexOf(square[0]);
+    const rankNumber = Number.parseInt(square[1], 10);
+
+    if (fileIndex < 0 || !rankNumber) return null;
+
+    const squareSize = renderedBoardSize / 8;
+    const column = boardOrientation === 'white' ? fileIndex : 7 - fileIndex;
+    const row = boardOrientation === 'white' ? 8 - rankNumber : rankNumber - 1;
+
+    return {
+      left: column * squareSize,
+      top: row * squareSize,
+      squareSize,
+      centerX: column * squareSize + squareSize / 2,
+      centerY: row * squareSize + squareSize / 2,
+    };
+  }, [boardOrientation, boardSize]);
+
   const highlightSquares = useMemo(() => {
     if (!activeMove) return rightClickedSquares;
     const catKey = activeMove.category?.toLowerCase();
@@ -438,19 +461,22 @@ const Analysis = () => {
     };
   }, [activeMove, rightClickedSquares]);
 
-  const moveArrow = useMemo(() => {
-    if (!activeMove) return [];
+  const bestMoveArrow = useMemo(() => {
+    if (!activeMove) return null;
     const catKey = activeMove.category?.toLowerCase();
 
     // Show only the single best move arrow, colored by move quality
     const bestUci = activeMove.bestLine?.[0];
     const bestSquares = uciToSquares(bestUci);
     if (bestSquares) {
-      const arrowColor = arrowColorForCategory(catKey);
-      return [[bestSquares.from, bestSquares.to, arrowColor]];
+      return {
+        from: bestSquares.from,
+        to: bestSquares.to,
+        color: arrowColorForCategory(catKey),
+      };
     }
 
-    return [];
+    return null;
   }, [activeMove]);
 
   /* ── Eval formatting ── */
@@ -591,17 +617,73 @@ const Analysis = () => {
     if (!catKey) return null;
     const showBadge = ['blunder', 'mistake', 'inaccuracy', 'okay', 'excellent', 'best', 'great', 'brilliant', 'forced', 'opening'].includes(catKey);
     if (!showBadge) return null;
-    const fileIndex = 'abcdefgh'.indexOf(activeMove.to[0]);
-    const rank = parseInt(activeMove.to[1], 10);
-    if (fileIndex < 0 || !rank) return null;
-    const squareSize = boardSize / 8;
-    const badgeSize = Math.max(16, Math.floor(squareSize * 0.34));
-    const left = fileIndex * squareSize + squareSize - badgeSize * 0.75;
-    const top = (8 - rank) * squareSize + badgeSize * 0.1;
+    const squareMetrics = getSquareMetrics(activeMove.to);
+    if (!squareMetrics) return null;
+    const badgeSize = Math.max(18, Math.floor(squareMetrics.squareSize * 0.36));
+    const left = squareMetrics.left + squareMetrics.squareSize * 0.8;
+    const top = squareMetrics.top + squareMetrics.squareSize * 0.28;
     return (
-      <div className="absolute pointer-events-none" style={{ left, top, zIndex: 6 }}>
+      <div className="analysis-board-badge" style={{ left, top }}>
         <OverlayBadge cat={catKey} sizePx={badgeSize} />
       </div>
+    );
+  };
+
+  const renderBoardArrow = () => {
+    if (!bestMoveArrow) return null;
+
+    const renderedBoardSize = getBoardPixelSize();
+    const from = getSquareMetrics(bestMoveArrow.from, renderedBoardSize);
+    const to = getSquareMetrics(bestMoveArrow.to, renderedBoardSize);
+
+    if (!from || !to) return null;
+
+    const dx = to.centerX - from.centerX;
+    const dy = to.centerY - from.centerY;
+    const distance = Math.hypot(dx, dy);
+
+    if (!distance) return null;
+
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const px = -uy;
+    const py = ux;
+    const shaftInset = from.squareSize * 0.18;
+    const arrowHeadLength = Math.max(18, from.squareSize * 0.48);
+    const arrowStroke = Math.max(8, from.squareSize * 0.13);
+    const arrowHeadWidth = Math.max(12, arrowStroke * 1.75);
+    const startX = from.centerX + ux * shaftInset;
+    const startY = from.centerY + uy * shaftInset;
+    const shaftEndX = to.centerX - ux * arrowHeadLength;
+    const shaftEndY = to.centerY - uy * arrowHeadLength;
+    const leftX = shaftEndX + px * arrowHeadWidth;
+    const leftY = shaftEndY + py * arrowHeadWidth;
+    const rightX = shaftEndX - px * arrowHeadWidth;
+    const rightY = shaftEndY - py * arrowHeadWidth;
+    const arrowOpacity = 0.92;
+
+    return (
+      <svg
+        className="analysis-board-arrow"
+        width={renderedBoardSize}
+        height={renderedBoardSize}
+        viewBox={`0 0 ${renderedBoardSize} ${renderedBoardSize}`}
+      >
+        <line
+          x1={startX}
+          y1={startY}
+          x2={shaftEndX}
+          y2={shaftEndY}
+          stroke={bestMoveArrow.color}
+          strokeWidth={arrowStroke}
+          opacity={arrowOpacity}
+        />
+        <polygon
+          points={`${to.centerX},${to.centerY} ${leftX},${leftY} ${rightX},${rightY}`}
+          fill={bestMoveArrow.color}
+          opacity={arrowOpacity}
+        />
+      </svg>
     );
   };
 
@@ -697,14 +779,14 @@ const Analysis = () => {
      ══════════════════════════════════════════════ */
   return (
     <div className="analysis-root flex flex-col md:flex-row h-screen text-white overflow-hidden">
-      <SEO
-        title="Chess Game Analysis with Stockfish 18"
-        description="Analyze chess games free in your browser with Stockfish 18, PGN import, and account lookup for Chess.com and Lichess on ChessKon."
-      />
+        <SEO
+          title="Chess Game Analysis with Stockfish 18"
+          description="Analyze chess games free in your browser with Stockfish 18, PGN import, and account lookup for Chess.com and Lichess on Chesskon."
+        />
       <Sidebar />
 
       {/* ── BOARD AREA ── */}
-      <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center p-0 md:p-2 gap-0">
+      <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center p-4 md:p-6 gap-2">
         {/* Top player bar — shows the opponent side */}
         {(() => {
           const topColor = boardOrientation === 'white' ? 'black' : 'white';
@@ -714,7 +796,7 @@ const Analysis = () => {
           const topText = topColor === 'black' ? '' : 'text-black';
           const topIcon = topColor === 'black' ? '♚' : '♔';
           return (
-            <div className="w-full flex justify-between items-center px-2 py-1 text-[12px] text-neutral-400" style={{ maxWidth: `${boardSize + 48}px` }}>
+            <div className="analysis-player-strip w-full flex justify-between items-center px-3 py-2 text-[12px] text-neutral-400" style={{ maxWidth: `${boardSize + 64}px` }}>
               <div className="flex items-center gap-2">
                 <div className={`w-6 h-6 rounded ${topBg} flex items-center justify-center text-[10px] font-bold ${topText}`}>{topIcon}</div>
                 <span className="font-semibold tracking-wide">{topName}</span>
@@ -725,9 +807,9 @@ const Analysis = () => {
         })()}
 
         {/* Board + Eval Bar wrapper */}
-        <div className="w-full flex gap-2 items-stretch justify-center" style={{ maxWidth: `${boardSize + 48}px`, height: `${boardSize}px` }}>
+        <div className="w-full flex gap-3 items-stretch justify-center" style={{ maxWidth: `${boardSize + 64}px`, height: `${boardSize}px` }}>
           {/* Eval bar */}
-          <div className="w-7 md:w-8 flex flex-col bg-[#1c1e22] rounded-md overflow-hidden relative border border-white/5 shrink-0">
+          <div className="analysis-eval-bar w-7 md:w-8 flex flex-col rounded-xl overflow-hidden relative shrink-0">
             <div
               className="absolute bottom-0 w-full bg-slate-200 transition-all duration-300"
               style={{ height: `${boardOrientation === 'white' ? evalPercentage : (100 - evalPercentage)}%` }}
@@ -742,21 +824,22 @@ const Analysis = () => {
 
           {/* Board */}
           <div className="flex-1 min-w-0 flex items-center justify-center">
-            <div className="relative w-full aspect-square bg-[#1c1e22] rounded-sm flex items-center justify-center" style={{ maxWidth: `${boardSize}px`, maxHeight: `${boardSize}px` }}>
-              <div ref={boardWrapRef} className="relative w-full h-full">
+            <div className="analysis-board-shell app-board-shell relative w-full aspect-square flex items-center justify-center" style={{ maxWidth: `${boardSize}px`, maxHeight: `${boardSize}px` }}>
+              <div ref={boardWrapRef} className="relative w-full h-full overflow-hidden">
                 <Chessboard
+                  {...SHARED_CHESSBOARD_PROPS}
                   position={currentFen}
                   arePiecesDraggable={false}
                   boardOrientation={boardOrientation}
                   customDarkSquareStyle={{ backgroundColor: boardColors.dark }}
                   customLightSquareStyle={{ backgroundColor: boardColors.light }}
                   customSquareStyles={highlightSquares}
-                  customArrows={moveArrow}
                   customPieces={customPieces}
                   boardWidth={boardSize || 520}
                   onSquareRightClick={onSquareRightClick}
                   onSquareClick={onSquareClick}
                 />
+                {renderBoardArrow()}
                 {renderBoardBadge()}
               </div>
             </div>
@@ -772,7 +855,7 @@ const Analysis = () => {
           const botText = botColor === 'black' ? '' : 'text-black';
           const botIcon = botColor === 'black' ? '♚' : '♔';
           return (
-            <div className="w-full flex justify-between items-center px-2 py-1 text-[12px] text-neutral-400" style={{ maxWidth: `${boardSize + 48}px` }}>
+            <div className="analysis-player-strip w-full flex justify-between items-center px-3 py-2 text-[12px] text-neutral-400" style={{ maxWidth: `${boardSize + 64}px` }}>
               <div className="flex items-center gap-2">
                 <div className={`w-6 h-6 rounded ${botBg} flex items-center justify-center text-[10px] font-bold ${botText}`}>{botIcon}</div>
                 <span className="font-semibold tracking-wide">{botName}</span>
@@ -793,7 +876,7 @@ const Analysis = () => {
       </div>
 
       {/* ── RIGHT: Side Panel ── */}
-      <div className="w-full md:w-[380px] lg:w-[400px] analysis-panel border-l border-white/5 flex flex-col max-h-screen shrink-0">
+      <div className="w-full md:w-[380px] lg:w-[400px] analysis-panel analysis-side-panel border-l border-white/5 flex flex-col max-h-screen shrink-0">
 
         {/* ── Source Selection Panel (no report yet) ── */}
         {!reportData && !isAnalyzing && (
