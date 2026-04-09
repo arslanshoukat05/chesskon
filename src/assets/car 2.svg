@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="windowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2c3e50" />
+      <stop offset="100%" stop-color="#111820" />
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="435" cy="315" rx="390" ry="12" fill="#d3d3d3" />
+
+  <path d="M 85 240 L 105 240 L 105 265 L 75 265 Z" fill="#1a252f" />
+  <path d="M 760 250 L 815 255 L 815 265 L 770 265 Z" fill="#1a252f" />
+
+  <path d="M 120 140 L 130 140 L 145 180 L 135 180 Z" fill="#333" />
+  <path d="M 160 140 L 170 140 L 180 170 L 170 170 Z" fill="#222" />
+  <path d="M 70 125 L 190 115 L 195 130 L 75 140 Z" fill="#111" />
+  <path d="M 185 110 L 200 115 L 195 145 L 180 140 Z" fill="#e74c3c" /> <path d="M 100 260 
+           L 100 170 
+           C 100 145, 160 110, 260 100 
+           L 440 100 
+           C 580 100, 680 140, 730 160 
+           L 780 190 
+           C 795 195, 805 210, 795 245 
+           L 785 260 
+           L 695 260 
+           A 65 65 0 0 0 555 260 
+           L 345 260 
+           A 65 65 0 0 0 205 260 
+           Z" 
+        fill="#ffffff" stroke="#bdc3c7" stroke-width="2" />
+
+  <path d="M 330 260 C 450 250, 550 200, 750 175 L 760 185 C 550 215, 450 265, 340 270 Z" fill="#e74c3c" />
+  <path d="M 310 260 C 430 250, 530 190, 730 165 L 740 175 C 530 205, 430 265, 320 270 Z" fill="#3498db" />
+  <path d="M 260 100 L 440 100 L 430 108 L 250 108 Z" fill="#e74c3c" /> <path d="M 280 110 L 430 110 L 460 160 L 220 160 C 240 130, 260 110, 280 110 Z" fill="url(#windowGrad)" />
+  <path d="M 445 110 L 520 110 C 560 130, 600 150, 630 160 L 475 160 Z" fill="url(#windowGrad)" />
+  
+  <line x1="380" y1="110" x2="330" y2="160" stroke="#7f8c8d" stroke-width="4" opacity="0.4" />
+  <line x1="430" y1="110" x2="430" y2="160" stroke="#7f8c8d" stroke-width="5" opacity="0.4" />
+
+  <path d="M 285 115 L 420 115 L 420 135 L 245 135 Z" fill="#ffffff" opacity="0.15" />
+  <path d="M 450 115 L 510 115 L 485 135 L 460 135 Z" fill="#ffffff" opacity="0.15" />
+
+  <circle cx="390" cy="195" r="38" fill="#1a252f" />
+  <circle cx="390" cy="195" r="33" fill="#ffffff" />
+  <text x="390" y="212" font-family="Arial, sans-serif" font-size="48" font-weight="900" font-style="italic" fill="#1a252f" text-anchor="middle">7</text>
+
+  <path d="M 720 170 L 765 180 L 760 190 L 710 180 Z" fill="#ecf0f1" />
+  <path d="M 740 177 L 760 182 L 755 186 L 735 181 Z" fill="#f1c40f" />
+  <path d="M 770 210 L 795 215 L 790 225 L 765 220 Z" fill="#111" /> <path d="M 100 175 L 125 170 L 125 185 L 100 190 Z" fill="#c0392b" />
+  <path d="M 100 180 L 125 175 L 125 180 L 100 185 Z" fill="#f1c40f" opacity="0.8"/>
+
+  <circle cx="275" cy="260" r="48" fill="#1a252f" /> <circle cx="275" cy="260" r="34" fill="#2c3e50" /> <path d="M 245 250 A 30 30 0 0 1 275 230 L 275 238 A 22 22 0 0 0 253 250 Z" fill="#e74c3c" />
+  <circle cx="275" cy="260" r="8" fill="#7f8c8d" /> <path d="M 275 226 L 275 294 M 241 260 L 309 260 M 251 236 L 299 284 M 251 284 L 299 236" stroke="#c29738" stroke-width="5" />
+  <circle cx="275" cy="260" r="34" fill="none" stroke="#c29738" stroke-width="3" /> <circle cx="625" cy="260" r="48" fill="#1a252f" /> <circle cx="625" cy="260" r="34" fill="#2c3e50" /> <path d="M 595 250 A 30 30 0 0 1 625 230 L 625 238 A 22 22 0 0 0 603 250 Z" fill="#e74c3c" />
+  <circle cx="625" cy="260" r="8" fill="#7f8c8d" /> <path d="M 625 226 L 625 294 M 591 260 L 659 260 M 601 236 L 649 284 M 601 284 L 649 236" stroke="#c29738" stroke-width="5" />
+  <circle cx="625" cy="260" r="34" fill="none" stroke="#c29738" stroke-width="3" /> <line x1="470" y1="160" x2="450" y2="260" stroke="#bdc3c7" stroke-width="2" /> <rect x="420" y="175" width="20" height="5" rx="2" fill="#111" />
+  
+  <rect x="80" y="245" width="20" height="8" rx="2" fill="#7f8c8d" />
+  <rect x="85" y="247" width="15" height="4" fill="#2c3e50" />
+</svg>

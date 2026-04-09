@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Chesskon</title>
+  <desc id="desc">Chesskon free chess opening trainer, puzzles, and analysis.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f1115" />
+      <stop offset="100%" stop-color="#1f1531" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dab9ff" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <circle cx="1035" cy="120" r="180" fill="#8B5CF6" fill-opacity="0.16" />
+  <circle cx="160" cy="560" r="200" fill="#dab9ff" fill-opacity="0.1" />
+  <rect x="82" y="88" width="88" height="88" rx="22" fill="url(#accent)" />
+  <path d="M110 112h32l-5 18 14 20-25 16-25-16 14-20-5-18z" fill="#1b102f" />
+  <text x="200" y="154" fill="#ffffff" font-size="64" font-family="Georgia, serif" font-weight="700">Chesskon</text>
+  <text x="82" y="280" fill="#ffffff" font-size="74" font-family="Arial, Helvetica, sans-serif" font-weight="700">Free Chess Opening</text>
+  <text x="82" y="360" fill="#ffffff" font-size="74" font-family="Arial, Helvetica, sans-serif" font-weight="700">Trainer, Puzzles &amp; Analysis</text>
+  <text x="82" y="438" fill="#c9c6d1" font-size="32" font-family="Arial, Helvetica, sans-serif">
+    Interactive opening courses, Stockfish 18 analysis, and daily chess puzzles.
+  </text>
+</svg>
