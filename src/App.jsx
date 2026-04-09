@@ -11,6 +11,7 @@ import Privacy from './components/Privacy';
 // Lazy-load heavy pages for faster initial load
 const Analysis = lazy(() => import('./components/Analysis'));
 const PuzzlePage = lazy(() => import('./components/PuzzlePage'));
+const PuzzleRacerPage = lazy(() => import('./components/PuzzleRacerPage'));
 const ChessTrainer = lazy(() => import('./components/ChessTrainer'));
 
 /* Minimal loading spinner */
@@ -79,6 +80,7 @@ function App() {
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/puzzles" element={<PuzzlePage />} />
           <Route path="/practice" element={<PuzzlePage />} />
+          <Route path="/puzzle-racer" element={<PuzzleRacerPage />} />
           <Route path="/course/:courseId" element={<ChessTrainer />} />
           <Route path="/donate" element={<Donation />} />
           <Route path="/terms" element={<TermsOfService />} />

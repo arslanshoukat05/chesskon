@@ -16,6 +16,7 @@ const Sidebar = ({ mobileMenuAction = null }) => {
     { name: 'Game Analysis', path: '/analysis', icon: NavGameAnalysisIcon },
     { name: 'Daily Puzzle', path: '/puzzles', icon: NavDailyPuzzleIcon },
     { name: 'Puzzle Practice', path: '/practice', icon: NavPuzzlesIcon },
+    { name: 'Puzzle Racer', path: '/puzzle-racer', icon: NavPuzzlesIcon },
     { name: 'Feedback', path: '/feedback', icon: NavFeedbackIcon },
   ];
 

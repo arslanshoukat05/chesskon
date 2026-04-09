@@ -42,6 +42,11 @@ const staticShellPages = [
     description: 'Practice free chess puzzles on Chesskon with unlimited attempts, fast board interaction, and tactical training.',
   },
   {
+    path: '/puzzle-racer',
+    title: 'Puzzle Racer',
+    description: 'Race through chess puzzles on Chesskon with a live multiplayer format, a 90-second clock, and guest-friendly access.',
+  },
+  {
     path: '/donate',
     title: 'Support Chesskon',
     description: "Support Chesskon's mission to keep free chess opening training, Stockfish analysis, and puzzle practice available to everyone.",
@@ -209,6 +214,11 @@ function copyHostingFiles() {
 
 // https://vite.dev/config/
 export default defineConfig({
+  resolve: {
+    alias: {
+      tslib: path.resolve('src/vendor/tslib.js'),
+    },
+  },
   build: {
     sourcemap: false,
     target: 'es2020',
