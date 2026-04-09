@@ -214,6 +214,10 @@ function copyHostingFiles() {
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    host: true,
+    allowedHosts: 'all',
+  },
   resolve: {
     alias: {
       tslib: path.resolve('src/vendor/tslib.js'),
